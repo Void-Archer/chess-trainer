@@ -5,7 +5,7 @@ var TX_LEVELS = [
   ['First steps', 'under 650'], ['Beginner', '650–850'], ['Novice', '850–1050'], ['Casual', '1050–1250'], ['Club player', '1250–1450'],
   ['Improver', '1450–1650'], ['Strong club', '1650–1850'], ['Expert', '1850–2050'], ['Master', '2050–2250'], ['Grandmaster', '2250+']
 ];
-var TX_FILE_V = 1; // bump when the puzzle files change
+var TX_FILE_V = '8584f48c'; // bump when the puzzle files change
 var TX = { cache: {} }, T = null;
 
 // synced per level (mergeData): shortcut: counts from two devices used on the same level don't add up, the copy that got further wins
@@ -18,7 +18,7 @@ function txLv(n) { var L = txData().lv; return L[n] || (L[n] = { i: 0, ok: 0, ba
 function txGoal(p, side) {
   var who = side === 'w' ? 'White' : 'Black';
   if (p[6]) return who + ' to move: you played ' + p[5] + ' here. Find a better move.';
-  if (p[4]) { var n = +p[4].slice(1); return who + ' to move: checkmate in ' + n + (n > 1 ? ' moves.' : '.'); }
+  if (p[4]) { var n = p[2].split(' ').length / 2; /* not the mN tag: m5 means 5 or more */ return who + ' to move: checkmate in ' + n + (n > 1 ? ' moves.' : '.'); }
   return who + ' to move: find the best move.';
 }
 function txFetch(name) {
@@ -28,7 +28,7 @@ function txLoadLevel(n) {
   if (TX.cache[n]) return Promise.resolve(TX.cache[n]);
   return txFetch(n).then(function (list) { TX.cache[n] = list; return list; });
 }
-// Learn tab practice: 40 puzzles per theme in puzzles/learn.json, easiest first; key 't-<theme>'
+// Learn tab practice: up to 40 puzzles per theme in puzzles/learn.json, easiest first; key 't-<theme>'
 function txLoadTheme(theme) {
   var k = 't-' + theme;
   if (TX.cache[k]) return Promise.resolve(TX.cache[k]);
@@ -220,7 +220,7 @@ function txJudge(m) {
   renderTx();
   sfAnalyse(fen, 13, 1).then(function (best) {
     return sfAnalyse(fen, 13, 1, 20, null, uci).then(function (mine) {
-      if (!best[0] || !mine[0]) return false;
+      if (!best[0] || !mine[0]) return null; // no answer: not counted either way
       var a = best[0].score, b = mine[0].score;
       return winPct(a) - winPct(b) <= 5 && (a > 50000 && b > 500 || a - b <= 100);
     });
@@ -283,7 +283,7 @@ function renderTx() {
     (!T.ready && !T.done && !T.status ? '<p class="lead">Watch your opponent\'s move…</p>' : '') +
     (lvl === 1 && !T.done && !T.failed ? '<p class="lead">' + (T.p[4] ? 'Find a check the king can\'t escape.' : 'Look for a piece you can take for free.') + '</p>' : '') +
     '<div class="gcount">' + (T.mine ? T.queue.length + ' more after this one' : 'Streak: ' + s.streak + ' · best ' + s.best + ' · solved ' + s.ok) + '</div>';
-  if (T.status) html += '<div class="gstat ' + T.cls + '" role="status">' + esc(T.status) + '</div>';
+  if (T.status) html += '<div class="gstat ' + T.cls + '">' + esc(T.status) + '</div>';
   if (T.levelUp) html += '<div class="gstat ok">' + s.streak + ' in a row! Ready for level ' + (lvl + 1) + '?</div>';
   var down = T.done && lvl > 1 && s.lost >= 3;
   if (down) html += '<div class="gstat">Three missed in a row. Level ' + (lvl - 1) + ' may teach you more right now.</div>';
@@ -301,7 +301,8 @@ function renderTx() {
       '<button type="button" data-tx="show"' + (T.ready ? '' : ' disabled') + '>Show solution</button>';
   }
   html += '</div><div class="row"><button type="button" class="ghost" data-tx="menu">' + (T.mine ? 'All puzzles' : T.theme ? 'Back to Learn' : 'Change level') + '</button></div>';
-  $id('txPanel').innerHTML = html;
+  setPanel($id('txPanel'), html);
+  say(T.status || (T.last ? moveWords(T.last) + '. ' : '') + txGoal(T.p, T.side));
 }
 function txFrom() {
   var g = T.p[6] && gamesStore()[T.p[6]];

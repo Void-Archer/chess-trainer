@@ -137,7 +137,7 @@ function ensureGBoard() {
 }
 function openGuide(id, si) {
   var g = guideById(id);
-  if (!g) { go('#/courses'); return; }
+  if (!g) { goInstead('#/courses'); return; }
   if (!Chess) { $id('gPanel').innerHTML = '<div class="msg">Loading the chess rules…</div>'; return; }
   if (G && !G.review && G.steps[0][0].g.id === id && si == null) { if (G.interrupted) showCard(); else renderGuide(); return; } // coming back: carry on where you were
   guideStop();
@@ -351,9 +351,17 @@ function showHint() {
   else { G.hint = [m.from]; }
   G.shownHint = true;
 }
-function guideAttempt(from, to) {
+function guideAttempt(from, to, piece) {
+  if (G.live === 'play' && !piece) { // a free game: you choose what a pawn becomes
+    var me = G, at = G.chess.fen();
+    askPromo(G.chess, from, to, function (p) {
+      if (G !== me || G.live !== 'play' || G.chess.fen() !== at) return;
+      if (p) guideAttempt(from, to, p); else { G.sel = null; G.dots = []; renderGuide(); }
+    });
+    return;
+  }
   var c = curCard(), fen = G.chess.fen();
-  var m = G.chess.move({ from: from, to: to, promotion: 'q' });
+  var m = G.chess.move({ from: from, to: to, promotion: piece || 'q' });
   G.sel = null; G.dots = [];
   if (!m) { renderGuide(); return; }
   var L = G.live;
@@ -382,7 +390,7 @@ function guideAttempt(from, to) {
     if (sanIn(m.san, c.t.safe)) return gSolved(m, '✓ Safe. ' + m.san + ' avoids the trap.');
     var d = gSplit(c.t.danger);
     if (sanBare(m.san) === sanBare(d[0])) { G.chess.undo(); playDanger(true); return; }
-    return gReject(from, to, m.san + ' is not one of the safe moves here.');
+    return gReject(from, to, m.san + ' may be fine too, but find one of the main moves that avoids the trap.');
   }
   if (L === 'qmove') {
     var ok = sanIn(m.san, c.q.answer);
@@ -491,10 +499,13 @@ function sfLoad() {
   if (sfWorker) return Promise.resolve(sfWorker);
   if (sfLoading) return sfLoading;
   sfLoading = fetch(SF_URL).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (txt) {
-    var w = new Worker(URL.createObjectURL(new Blob([txt], { type: 'application/javascript' })));
-    w.postMessage('uci');
-    sfWorker = w;
-    return w;
+    return new Promise(function (resolve, reject) { // ready once it answers: compiling can take long on a phone and must not count as search time
+      var w = new Worker(URL.createObjectURL(new Blob([txt], { type: 'application/javascript' })));
+      var t = setTimeout(function () { w.terminate(); reject(new Error('The engine did not start.')); }, 40000);
+      w.onerror = function () { clearTimeout(t); w.terminate(); if (sfWorker === w) sfWorker = null; sfLoading = null; reject(new Error('The engine stopped.')); };
+      w.onmessage = function (e) { if (String(e.data).indexOf('uciok') === 0) { clearTimeout(t); sfWorker = w; resolve(w); } };
+      w.postMessage('uci');
+    });
   });
   sfLoading.catch(function () { sfLoading = null; }); // offline: try again next game
   return sfLoading;
@@ -507,7 +518,8 @@ function sfAnalyse(fen, depth, multipv, skill, movetime, searchmoves) {
         var best = {}, done = false;
         var bm = null;
         var finish = function () { if (done) return; done = true; clearTimeout(t); w.onmessage = null; var out = Object.keys(best).sort().map(function (k) { return best[k]; }); out.bestmove = bm; resolve(out); };
-        var t = setTimeout(function () { w.postMessage('stop'); setTimeout(finish, 300); }, 6000);
+        // too slow: ask it to stop, and wait for its answer so that can't be taken for the next question's. No answer: start a fresh engine next time
+        var t = setTimeout(function () { w.postMessage('stop'); t = setTimeout(function () { w.terminate(); sfWorker = sfLoading = null; finish(); }, 1500); }, 6000);
         w.onmessage = function (e) {
           var s = String(e.data);
           if (s.indexOf('bestmove') === 0) { bm = s.split(' ')[1]; finish(); return; }
@@ -585,7 +597,7 @@ function playAttempt(m, from, to) {
     if (!G || G.token !== token || !r) return;
     G.busy = false;
     var before = r[0], after = r[1];
-    if (!before || !after || !after.length) return playJudgeOffline(m, from, to, book);
+    if (!before || !before.length || !after || !after.length) return playJudgeOffline(m, from, to, book);
     var best = before[0], got = -after[0].score, loss = Math.max(0, best.score - got);
     var bestMove = (function () { G.chess.undo(); G.preLines = before; var x = playSuggest(); G.chess.move(m.san); return x; })();
     var isBest = best.uci.slice(0, 4) === from + to;
@@ -706,7 +718,7 @@ function renderGuide() {
   }).join('');
   var step = G.steps[G.si], dots = step.map(function (x, i) { return '<i class="' + (i < G.ci ? 'past' : i === G.ci ? 'now' : '') + '"></i>'; }).join('');
   var html = step.length > 1 ? '<div class="gprog">' + dots + '</div>' : '', canNext = !needsSolve(c) || G.solved, last = G.ci + 1 >= step.length;
-  var stat = G.status ? '<div class="gstat ' + G.cls + '" role="status">' + esc(G.status) + '</div>' : '';
+  var stat = G.status ? '<div class="gstat ' + G.cls + '">' + esc(G.status) + '</div>' : '';
   var t = c.type, nextLabel = G.review ? 'Next ▶' : last ? (G.si + 1 < G.steps.length ? 'Next step ▶' : 'Finish') : 'Next ▶';
   if (t === 'story') html += '<span class="kicker">' + STEP_NAMES[0] + '</span><h2>' + esc(c.x.title) + '</h2><p class="lead">' + esc(c.x.text) + '</p>';
   else if (t === 'plans') {
@@ -759,7 +771,9 @@ function renderGuide() {
     if (G.solved && (t === 'setup' || t === 'spring' || t === 'avoid')) foot += '<button type="button" data-g="retry">Retry</button>';
     foot += '<button type="button" class="primary" data-g="next"' + (canNext && !G.busy ? '' : ' disabled') + '>' + nextLabel + '</button>';
   }
-  $id('gPanel').innerHTML = html + (foot ? '<div class="gfoot">' + foot + '</div>' : '');
+  setPanel($id('gPanel'), html + (foot ? '<div class="gfoot">' + foot + '</div>' : ''));
+  var lm = lastMove(G.chess);
+  say((lm && lm.color !== G.side && !G.solved && needsSolve(c) ? moveWords(lm) + '. ' : '') + (G.status || (c.x && c.x.title) || (c.q && c.q.q) || (c.r && c.r.name) || (c.t && c.t.name) || ''));
   $id('gReplay').disabled = t !== 'story' || G.busy;
 }
 function onGuideClick(e) {
@@ -838,7 +852,7 @@ function celebrate() {
 /* ---------- structures ---------- */
 function openStruct(id) {
   var st = structById(id);
-  if (!st) { go('#/courses'); return; }
+  if (!st) { goInstead('#/courses'); return; }
   if (!Chess) { $id('sPanel').innerHTML = '<div class="msg">Loading…</div>'; return; }
   var b = $id('sBoard');
   if (!b.children.length) buildBoard(b, null);
@@ -868,6 +882,8 @@ function nextSteps() {
   var out = [], S = gamesStore(), nl = schoolNext(), lg = data.lastGuide && guideById(data.lastGuide.id), lvl = data.tactics && data.tactics.level;
   var add = function (kick, title, sub, btn, hash) { out.push({ kick: kick, title: title, sub: sub, btn: btn, hash: hash }); };
   if (ON.active[0] && !(gameOn() && P.live === 'online')) add('Online game in progress', 'Your clock may be running', 'Go back to your game against another player.', 'Open Play', '#/play');
+  var ch = onIncoming()[0];
+  if (ch) add('Challenge', ch.from_name + ' wants to play you', 'It waits 10 minutes.', 'Answer', '#/play/people');
   if (gameOn() || botSaved()) add('Game in progress', 'Finish your game', 'It is waiting where you left it.', 'Back to the game', '#/game');
   var g = Object.keys(S).map(function (k) { return S[k]; }).filter(function (x) { return !x.grades && x.side && x.moves.length >= 10 && Date.now() - x.t < 7 * 864e5; }).sort(function (a, b) { return b.t - a.t; })[0];
   if (g) add('Your last game', 'See where the game turned', g.white + ' vs ' + g.black + ': every move graded, and your mistakes become practice.', 'Analyse it', '#/analysis/' + encodeURIComponent(g.id));

@@ -8,16 +8,21 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Openings">
 <meta name="theme-color" content="#1e1e1e">
+<meta name="description" content="Learn chess from the rules to your first openings: short lessons, puzzles, games against bots and friends, and every move explained.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231e1e1e'/%3E%3Ctext x='32' y='48' font-size='46' text-anchor='middle' fill='%23e0b25c'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Opening Trainer</title>
 <style>
-  :root { --bg: #1e1e1e; --s1: #252525; --s2: #2d2d2d; --line: #3a3a3a; --text: #ececec; --muted: #a0a0a0;
-    --dim: #969696; --accent: #e0b25c; --accent-bg: rgba(224, 178, 92, .14); --blue: #5a7fb5; --hh: 61px; }
+  :root { color-scheme: dark; --bg: #1e1e1e; --s1: #252525; --s2: #2d2d2d; --line: #3a3a3a; --text: #ececec; --muted: #a0a0a0;
+    --dim: #969696; --accent: #e0b25c; --accent-bg: rgba(224, 178, 92, .14); --blue: #4e74ad; --hh: 61px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 16px; -webkit-text-size-adjust: 100%; }
   body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   button, input, select { font: inherit; min-height: 44px; }
+  a { color: var(--accent); }
   button { background: #3a3a3a; color: #fff; border: 1px solid #555; border-radius: 8px; padding: 0 14px; cursor: pointer; }
   button:hover { background: #474747; }
   button:disabled { opacity: .45; cursor: default; }
@@ -44,6 +49,9 @@
   dialog label.f { display: block; margin: 8px 0 4px; color: #bbb; font-size: .9rem; }
   dialog .amsg { min-height: 1.2em; margin: 8px 0; color: #e7c98a; }
   dialog .amsg.bad { color: #ff8a8a; }
+  .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .promo button { padding: 6px 0; font-size: .85rem; background: #7c6a55; }
+  .promo i { display: block; height: 48px; font-size: 40px; line-height: 48px; font-style: normal; background-position: center; background-repeat: no-repeat; background-size: contain; }
   .dlg-close { float: right; }
   nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: #1a1a1a; font-weight: 600; }
   main { max-width: 1200px; margin: 0 auto; padding: 10px; }
@@ -137,6 +145,7 @@
   .sq .pc.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 1px #000, 0 0 1px #000; }
   .sq .pc.b { color: #111; text-shadow: 0 0 1px #fff; }
   .board.play { touch-action: none; } /* so dragging a piece never scrolls the page */
+  #aBoard, #sBoard { touch-action: pan-y; } /* nothing to drag here, so a swipe scrolls */
   .sq.wrong::before { background: #e05555; opacity: .65; }
   .sq.hint::before { background: #5b9bf0; opacity: .6; }
   .status.fork { color: #5b9bf0; }
@@ -153,7 +162,7 @@
   .capg { display: inline-flex; }
   .capg i { font-style: normal; font-size: 24px; line-height: 1; width: 22px; height: 26px; margin-right: -7px; display: inline-block; text-align: center; }
   .capg i.w { color: #f5f0e6; } .capg i.b { color: #222; text-shadow: 0 0 1px #888; }
-  body.pimg .capg i { color: transparent; text-shadow: none; background-size: contain; background-repeat: no-repeat; background-position: center; }
+  body.pimg .capg i, body.pimg .promo i { color: transparent; text-shadow: none; background-size: contain; background-repeat: no-repeat; background-position: center; }
   .viewing .board { outline: 3px solid var(--accent); outline-offset: 2px; }
   .sq.mark::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px rgba(224, 178, 92, .9); pointer-events: none; z-index: 3; }
   .sq .pc.ghost { opacity: .32; filter: saturate(.4); }
@@ -175,11 +184,17 @@
   .note.good { border-left-color: #3d8a4f; }
   .mlist button.miss { color: #ff8a8a; }
   .mlist button.ext { font-style: italic; color: #e7c98a; }
-  .mlist button.ext.future { color: #8c7a55; }
+  .mlist button.ext.future { color: #a8936a; }
   .mv .ext { color: #c9ad74; font-style: italic; }
   .learned { color: #6fd17f; font-weight: 600; }
   .sq.dot::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%;
-    background: rgba(80, 80, 80, .55); z-index: 2; pointer-events: none; }
+    background: rgba(0, 0, 0, .55); z-index: 2; pointer-events: none; }
+  .sq.dot:has(.pc)::after { width: 88%; height: 88%; background: none; border: 4px solid rgba(0, 0, 0, .55); }
+  .capg i.b { filter: drop-shadow(0 0 1px #eee) drop-shadow(0 0 1px #eee); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .advg > summary { cursor: pointer; }
+  .advg > summary h4 { display: inline-flex; }
+  h2:focus, section:focus { outline: none; }
   .status { min-height: 1.6em; font-weight: 600; text-align: center; margin: 6px 0; }
   .ok { color: #6fd17f; } .bad { color: #ff6b6b; }
   .moves { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: .95rem; line-height: 1.6; word-spacing: 2px; }
@@ -446,7 +461,7 @@
   .pname { display: flex; justify-content: space-between; align-items: center; padding: 6px 2px; font-weight: 600; color: var(--ivory); min-height: 40px; }
   .clk { font-variant-numeric: tabular-nums; background: #333; border-radius: 6px; padding: 2px 10px; font-size: 1.15rem; }
   .clk.run { background: var(--accent); color: #1a1a1a; }
-  .movelist { margin-top: 12px; line-height: 2; max-height: 300px; overflow-y: auto; }
+  .movelist { margin-top: 12px; line-height: 2; max-height: 300px; overflow-y: auto; position: relative; }
   .movelist .mn { color: var(--dim); margin: 0 2px 0 6px; font-size: .85rem; }
   .mvb { min-height: 30px; padding: 0 6px; background: transparent; border-color: transparent; font-size: .95rem; }
   .mvb.cur { background: var(--accent-bg); border-color: var(--accent); }
@@ -509,7 +524,9 @@
   </nav>
 </header>
 <dialog id="acctDlg" aria-label="Account and settings"><div id="acctBody"></div></dialog>
+<dialog id="promoDlg" aria-label="Promote your pawn"><h3>Promote your pawn to</h3><div class="promo"></div></dialog>
 <dialog id="pgnDlg" aria-label="Import PGN"><div id="pgnBody"></div></dialog>
+<div id="live" class="sr" role="status"></div>
 <main>
   <!-- HUB (learn by ideas) -->
   <section id="view-hub"><div id="hubBody" class="hub"></div></section>
@@ -522,7 +539,7 @@
         <div class="board play" id="gBoard" role="group" aria-label="Lesson board"></div>
         <div class="row controls" id="gNav"><button type="button" class="ghost" data-step="start" aria-label="First move">⏮</button><button type="button" class="ghost" data-step="prev" aria-label="Previous move">◀</button><button type="button" class="ghost" data-step="next" aria-label="Next move">▶</button><button type="button" class="ghost" data-step="end" aria-label="Latest move">⏭</button><button type="button" id="gReplay" class="ghost">↺ Replay</button><button type="button" id="gFlip" class="ghost">⇅ Flip</button></div>
       </div>
-      <div class="gpanel" id="gPanel" aria-live="polite"></div>
+      <div class="gpanel" id="gPanel"></div>
     </div>
   </section>
   <section id="view-struct" class="hidden">
@@ -539,7 +556,7 @@
     <div class="ghead"><button type="button" class="ghost" id="bExit">◀ Learn</button><h2 id="bName"></h2></div>
     <div class="glayout">
       <div class="gboardcol"><div class="board play" id="bBoard" role="group" aria-label="Lesson board"></div></div>
-      <div class="gpanel" id="bPanel" aria-live="polite"></div>
+      <div class="gpanel" id="bPanel"></div>
     </div>
   </section>
 
@@ -549,7 +566,7 @@
       <div class="ghead"><button type="button" class="ghost" data-tx="menu">◀ Levels</button><h2 id="txName"></h2></div>
       <div class="glayout">
         <div class="gboardcol"><div class="board play" id="txBoard" role="group" aria-label="Puzzle board"></div></div>
-        <div class="gpanel" id="txPanel" aria-live="polite"></div>
+        <div class="gpanel" id="txPanel"></div>
       </div>
     </div>
   </section>
@@ -565,7 +582,7 @@
         <div class="pname" id="pBot"></div>
         <div class="row controls" id="pNav"><button type="button" class="ghost" data-step="start" aria-label="First move">⏮</button><button type="button" class="ghost" data-step="prev" aria-label="Previous move">◀</button><button type="button" class="ghost" data-step="next" aria-label="Next move">▶</button><button type="button" class="ghost" data-step="end" aria-label="Latest move">⏭</button><button type="button" id="pFlip" class="ghost">⇅ Flip</button></div>
       </div>
-      <div class="gpanel" id="pPanel" aria-live="polite"></div>
+      <div class="gpanel" id="pPanel"></div>
     </div>
   </section>
   <section id="view-analysis" class="hidden">
@@ -578,7 +595,7 @@
         <div class="row controls" id="aNav"><button type="button" class="ghost" data-an="start" aria-label="First move">⏮</button><button type="button" class="ghost" data-an="prev" aria-label="Previous move">◀</button><button type="button" class="ghost" data-an="next" aria-label="Next move">▶</button><button type="button" class="ghost" data-an="end" aria-label="Last move">⏭</button><button type="button" class="ghost" data-an="flip" aria-label="Flip the board">⇅</button><button type="button" class="primary" data-an="bad">Next mistake</button></div>
         <div id="aGraph" class="agraph"></div>
       </div>
-      <div class="gpanel" id="aPanel" aria-live="polite"></div>
+      <div class="gpanel" id="aPanel"></div>
     </div>
   </section>
 
@@ -633,7 +650,7 @@
         </div>
         <div class="row controls"><button type="button" id="learnPractice" class="primary">Practice this line ▶</button><button type="button" id="learnDrillSet" class="hidden">Drill this whole set</button></div>
       </div>
-      <aside class="lpanel" aria-live="polite">
+      <aside class="lpanel">
         <h2 id="learnTitle"></h2>
         <p class="full" id="learnFull"></p>
         <span class="opening-now hidden" id="learnOpeningNow"></span>
@@ -718,22 +735,23 @@ window.addEventListener('error', function (e) {
   b.classList.remove('hidden');
 }, true);
 </script>
-<script src="guides.js?v=2"></script>
-<script src="lessons.js?v=19"></script>
-<script src="play.js?v=14"></script>
-<script src="online.js?v=5"></script>
-<script src="basics.js?v=5"></script>
-<script src="learnpos.js?v=1"></script>
-<script src="learn.js?v=4"></script>
-<script src="tactics.js?v=4"></script>
+<script src="guides.js?v=f550f36f"></script>
+<script src="lessons.js?v=f27ee169"></script>
+<script src="play.js?v=0af08f25"></script>
+<script src="online.js?v=82bf5a1c"></script>
+<script src="basics.js?v=5c593ed8"></script>
+<script src="learnpos.js?v=2676fe34"></script>
+<script src="learn.js?v=69215e5e"></script>
+<script src="tactics.js?v=388875ef"></script>
 <script>
 'use strict';
-var CHESS_URL = 'https://cdn.jsdelivr.net/npm/chess.js@0.13.2/chess.min.js';
+var FROM_FILE = location.protocol === 'file:'; // opened by double-click: the browser won't read the files next to it, so use the same versions from the web
+var CHESS_URL = FROM_FILE ? 'https://cdn.jsdelivr.net/npm/chess.js@0.13.2/chess.min.js' : 'lib/chess.js';
 var CHESS_KEY = 'openingTrainer.chessjs.0.13.2'; // cached copy of chess.js so the app works offline
 var LIB_KEY = 'openingTrainer.library.v1';
 var DATA_KEY = 'openingTrainer.v1', OWNER_KEY = 'openingTrainer.owner'; // OWNER_KEY: the account this device's progress belongs to
 var TSV_URLS = ['a', 'b', 'c', 'd', 'e'].map(function (f) {
-  return 'https://raw.githubusercontent.com/lichess-org/chess-openings/master/' + f + '.tsv';
+  return (FROM_FILE ? 'https://raw.githubusercontent.com/lichess-org/chess-openings/48a8c0e733facfdc9a3723fe882e51ec28014074/' : 'openings/') + f + '.tsv'; // our own copy, never updated in place: a line's id is its row number, and progress is stored by id
 });
 var DAYS = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30, 6: 60, 7: 120, 8: 240 }; // box -> days until the next review
 var MAX_BOX = 8;
@@ -768,10 +786,11 @@ function checkStorage() {
   } catch (e) { storageOK = false; showStorageBanner(); }
 }
 function loadData() {
+  var raw = lsGet(DATA_KEY);
   try {
-    var d = JSON.parse(lsGet(DATA_KEY));
+    var d = JSON.parse(raw);
     if (d && typeof d.progress === 'object' && d.progress) data = d;
-  } catch (e) { /* bad JSON: start fresh */ }
+  } catch (e) { if (raw) lsSet(DATA_KEY + '.bad', raw); } // unreadable: start fresh, but keep a copy
 }
 function saveLocal() {
   var s = JSON.stringify(data), ok = lsSet(DATA_KEY, s);
@@ -836,6 +855,26 @@ function sfxMove(san) {
   sfx(/[+#]/.test(san) ? 'check' : /^O-O/.test(san) ? 'castle' : san.indexOf('x') >= 0 ? 'capture' : 'move');
 }
 function daily() { var d = data.daily; return d && d.date === today() ? d : { date: today(), done: 0, newDone: 0 }; }
+// two reviews of the same move: the latest counts, but one easy first look on a new device doesn't replace a long history
+function newerCard(a, b) {
+  var hi = (a.t || 0) > (b.t || 0) ? a : b, lo = hi === a ? b : a;
+  return ((hi.reps || 0) < (lo.reps || 0) && !hi.lapses ? lo : hi) === a;
+}
+// the same imported repertoire changed on two devices: keep the lines of both, except the ones removed since they were added
+function mergeCourse(a, b) {
+  var hi = (b.t || 0) > (a.t || 0) ? b : a, lo = hi === a ? b : a, gone = {}, have = {};
+  if (hi.deleted) return hi;
+  if (lo.deleted) { // deleted elsewhere, then changed here: only what was added after the deletion lives on
+    var kept = (hi.lines || []).filter(function (x) { return x && x.t > (lo.t || 0); });
+    return kept.length ? Object.assign({}, hi, { lines: kept }) : lo;
+  }
+  [a, b].forEach(function (c) { for (var k in c.gone || {}) gone[k] = Math.max(gone[k] || 0, c.gone[k] || 0); });
+  return Object.assign({}, hi, { gone: gone, lines: (hi.lines || []).concat(lo.lines || []).filter(function (x) {
+    var k = Array.isArray(x && x.moves) ? x.moves.join(' ') : '';
+    if (!k || have[k] || gone[k] > (x.t || 0)) return false;
+    return (have[k] = true);
+  }) });
+}
 // merge two copies of the progress data (this device + the cloud, or a backup file): newest entry wins
 function mergeData(a, b) {
   a = a || {}; b = b || {};
@@ -845,27 +884,32 @@ function mergeData(a, b) {
     for (var id in P) {
       var e = P[id];
       if (!e || typeof e !== 'object' || (e.t || 0) < out.resetAt) continue;
-      var cur = out.progress[id];
-      if (!cur || (e.t || 0) > (cur.t || 0)) out.progress[id] = e;
+      var cur = out.progress[id], win = !cur || (e.t || 0) > (cur.t || 0) ? e : cur, old = win === e ? cur : e;
+      // ticking Study on a new device must not wipe what another one already learned about the line
+      if (old && !win.lastResult && old.lastResult) win = Object.assign({}, win, { box: old.box, due: old.due, lastResult: old.lastResult, learned: old.learned, learnedPlies: old.learnedPlies });
+      out.progress[id] = win;
     }
   });
   var sa = a.settings, sb2 = b.settings;
   out.settings = !sa ? sb2 : !sb2 ? sa : ((sa.t || 0) >= (sb2.t || 0) ? sa : sb2);
   // per-move memory: the most recent review wins; history: the bigger count per day; favourites and courses: newest wins
   out.cards = {};
-  [a, b].forEach(function (d) { var C = d.cards || {}; for (var k in C) { var c = C[k]; if (c && ((c.t || 0) >= out.resetAt || k.indexOf('idea|') === 0) && (!out.cards[k] || (c.t || 0) > (out.cards[k].t || 0))) out.cards[k] = c; } });
+  [a, b].forEach(function (d) { var C = d.cards || {}; for (var k in C) { var c = C[k]; if (c && ((c.t || 0) >= out.resetAt || k.indexOf('idea|') === 0) && (!out.cards[k] || newerCard(c, out.cards[k]))) out.cards[k] = c; } });
   out.hist = {};
   [a, b].forEach(function (d) { var H = d.hist || {}; for (var k in H) { var x = H[k] || {}, o = out.hist[k] || (out.hist[k] = { ok: 0, bad: 0, lines: 0 });
     o.ok = Math.max(o.ok, x.ok || 0); o.bad = Math.max(o.bad, x.bad || 0); o.lines = Math.max(o.lines, x.lines || 0); } });
   out.fav = {};
   [a, b].forEach(function (d) { var F = d.fav || {}; for (var k in F) if (F[k] && (!out.fav[k] || (F[k].t || 0) > (out.fav[k].t || 0))) out.fav[k] = F[k]; });
   out.rep = { courses: {} };
-  [a, b].forEach(function (d) { var C = (d.rep && d.rep.courses) || {}; for (var k in C) if (C[k] && (!out.rep.courses[k] || (C[k].t || 0) > (out.rep.courses[k].t || 0))) out.rep.courses[k] = C[k]; });
+  [a, b].forEach(function (d) { var C = (d.rep && d.rep.courses) || {}; for (var k in C) if (C[k]) out.rep.courses[k] = out.rep.courses[k] ? mergeCourse(out.rep.courses[k], C[k]) : C[k]; });
   out.guides = {};
   [a, b].forEach(function (d) { var C = d.guides || {}; for (var k in C) { var c = C[k], o = out.guides[k], n; if (!c || !c.done) continue; if (!o) { out.guides[k] = c; continue; } // a finished step stays finished
     n = (c.t || 0) > (o.t || 0) ? c : o; out.guides[k] = { done: o.done.map(function (x, i) { return !!(x || c.done[i]); }), t: n.t, last: n.last }; } });
   out.games = {};
   [a, b].forEach(function (d) { var G2 = d.games || {}; for (var k in G2) { var x = G2[k]; if (x && (!out.games[k] || (x.t || 0) > (out.games[k].t || 0))) out.games[k] = x; } });
+  out.gone = {}; // deleted games stay deleted
+  [a, b].forEach(function (d) { for (var k in d.gone || {}) out.gone[k] = Math.max(out.gone[k] || 0, d.gone[k] || 0); });
+  for (var gid in out.gone) if (out.games[gid] && (out.games[gid].t || 0) <= out.gone[gid]) delete out.games[gid];
   Object.keys(out.games).sort(function (x, y) { return (out.games[y].t || 0) - (out.games[x].t || 0); }).slice(30).forEach(function (k) { delete out.games[k]; });
   out.basics = {};
   [a, b].forEach(function (d) { var C = d.basics || {}; for (var k in C) { var c = C[k], o = out.basics[k]; if (c && (!o || (c.stars || 0) > (o.stars || 0) || ((c.stars || 0) === (o.stars || 0) && (c.t || 0) > (o.t || 0)))) out.basics[k] = c; } }); // best stars win
@@ -921,10 +965,10 @@ function clampD(d) { return Math.min(10, Math.max(1, d)); }
 function fsrsNext(c, g, now) {
   var W = FSRS_W, n = {};
   if (!c || !c.reps) {
-    n.s = W[g - 1]; n.d = clampD(W[4] - Math.exp(W[5] * (g - 1)) + 1); n.reps = 1; n.lapses = g === 1 ? 1 : 0;
+    n.s = W[g - 1]; n.d = clampD(W[4] - W[5] * (g - 3)); n.reps = 1; n.lapses = g === 1 ? 1 : 0;
   } else {
-    var R = recall(c, now), d0 = W[4] - Math.exp(W[5] * 3) + 1;
-    n.d = clampD(W[7] * d0 + (1 - W[7]) * (c.d - W[6] * (g - 3)));
+    var R = recall(c, now);
+    n.d = clampD(W[7] * W[4] + (1 - W[7]) * (c.d - W[6] * (g - 3)));
     if (g === 1) {
       n.s = Math.min(c.s, W[11] * Math.pow(c.d, -W[12]) * (Math.pow(c.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - R)));
       n.lapses = (c.lapses || 0) + 1;
@@ -995,16 +1039,31 @@ function famStats(f, colour) {
 }
 
 /* ---------- accounts and cloud sync ---------- */
-var sb = null, sbUser = null, syncMsg = '', acctMsg = '', acctBad = false, pushTimer = null, lastPull = 0, cloudSeen = 0;
+var sb = null, sbUser = null, syncMsg = '', acctMsg = '', acctBad = false, pushTimer = null, lastPull = 0, cloudAt = null, pushing = null, pushAgain = false; // cloudAt: updated_at of the cloud copy we last saw, exactly as the server wrote it
 function cloudOn() { return !!(SUPABASE_URL && SUPABASE_ANON_KEY); }
 function initCloud() {
   if (!cloudOn()) return;
+  window.addEventListener('online', function () { if (!sb) loadCloud(); else if (syncBad || pushTimer) pushCloud(true); });
+  var linkErr = new URLSearchParams(location.hash.replace(/^#/, '')).get('error_description'); // an expired link from an email
+  if (linkErr) { acctMsg = linkErr + '. Ask for a new link below.'; acctBad = true; history.replaceState(null, '', location.pathname + '#/'); setTimeout(openAcct, 0); }
+  loadCloud();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') { if (pushTimer) pushCloud(true); } // leaving: don't wait for the timer
+    else if (sbUser && Date.now() - lastPull > 30000) pullCloud();
+  });
+}
+var cloudLoading = false;
+function loadCloud() {
+  if (cloudLoading) return;
+  cloudLoading = true;
   var sc = document.createElement('script');
-  sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0';
   sc.onload = function () {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     sb.auth.onAuthStateChange(function (ev, session) {
       sbUser = session ? session.user : null;
+      if (!sbUser) setNewPw(false);
+      try { if (ev === 'INITIAL_SESSION' && sbUser && sessionStorage.getItem('openingTrainer.newPw')) setTimeout(askNewPassword, 0); } catch (e) {}
       // no awaiting Supabase calls inside this callback (it can deadlock): defer them
       if (ev === 'PASSWORD_RECOVERY') setTimeout(askNewPassword, 0);
       if (sbUser && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) setTimeout(pullCloud, 0);
@@ -1012,11 +1071,8 @@ function initCloud() {
       renderAcct();
     });
   };
-  sc.onerror = function () { syncMsg = 'Offline: sign-in needs internet. Your progress is still saved on this device.'; renderAcct(); };
+  sc.onerror = function () { cloudLoading = false; syncMsg = 'Offline: sign-in needs internet. Your progress is still saved on this device.'; renderAcct(); };
   document.head.appendChild(sc);
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && sbUser && Date.now() - lastPull > 30000) pullCloud();
-  });
 }
 // progress on this device belongs to one account. A different account signing in gets its own copy, never a mix:
 // the old owner's copy is kept under its own key and comes back when they sign in here again
@@ -1034,35 +1090,47 @@ function claimDevice() {
 }
 // fetch this account's saved progress, merge it with this device's, save both
 function pullCloud() {
-  lastPull = Date.now(); cloudSeen = 0;
+  lastPull = Date.now(); cloudAt = null;
   if (sb && sbUser) { syncMsg = 'Syncing…'; renderAcct(); }
   return pushCloud(true);
 }
-// every upload first checks whether another device saved since our last sync, and merges that in
-// shortcut: check, merge and upload are separate requests, so two devices saving within the same second can still lose one change. Upgrade to per-line rows if that shows up.
+// An upload only goes through if the cloud copy is still the one we last saw; if another device saved in between, merge that in and try again.
 function pushCloud(now) {
   if (!sb || !sbUser) return Promise.resolve();
-  clearTimeout(pushTimer);
+  clearTimeout(pushTimer); pushTimer = null;
   if (!now) { pushTimer = setTimeout(function () { pushCloud(true); }, 1500); return Promise.resolve(); }
+  if (pushing) { pushAgain = true; return pushing; }
   if (!claimDevice()) return Promise.resolve();
-  var uid = sbUser.id, at, same = function () { return sbUser && sbUser.id === uid; };
-  var mine = function (cols) { return sb.from('progress').select(cols).eq('user_id', uid).maybeSingle().then(function (r) { if (r.error) throw r.error; return r.data; }); };
-  return mine('updated_at').then(function (row) {
-    if (!row || Date.parse(row.updated_at) === cloudSeen) return null;
-    return mine('data');
-  }).then(function (row) {
-    if (!same()) return null;
-    if (row && row.data) { data = mergeData(data, row.data); saveLocal(); if (libReady) rebuildLines(); refreshViews(); }
-    at = new Date();
-    return sb.from('progress').upsert({ user_id: uid, data: data, updated_at: at.toISOString() });
-  }).then(function (r) {
-    if (!r) return;
-    if (r.error) throw r.error;
-    cloudSeen = at.getTime();
-    syncMsg = 'Synced at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
-    renderAcct();
-  }).catch(function (e) { syncMsg = 'Not synced yet (' + (e.message || 'offline') + '). It tries again on your next change.'; renderAcct(); });
+  var uid = sbUser.id, table = function () { return sb.from('progress'); }, stop = function () { return !sbUser || sbUser.id !== uid; };
+  var attempt = function (left) {
+    if (stop()) return false;
+    if (!left) throw new Error('another device keeps saving');
+    var seen = cloudAt;
+    return (seen ? Promise.resolve() : table().select('data,updated_at').eq('user_id', uid).maybeSingle().then(function (r) {
+      if (r.error) throw r.error;
+      if (stop() || !r.data) return;
+      seen = r.data.updated_at;
+      if (r.data.data) { data = mergeData(data, r.data.data); saveLocal(); if (libReady) rebuildLines(); refreshViews(); }
+    })).then(function () {
+      if (stop()) return false;
+      var row = { data: data, updated_at: new Date(Math.max(Date.now(), seen ? Date.parse(seen) + 1 : 0)).toISOString() }; // always later than the last one, even on a slow clock
+      return (seen ? table().update(row).eq('user_id', uid).eq('updated_at', seen).select('updated_at') : table().insert(Object.assign({ user_id: uid }, row)).select('updated_at')).then(function (r) {
+        if (r.error && r.error.code !== '23505') throw r.error; // 23505: another device made the row first
+        if (!r.error && r.data.length) { cloudAt = r.data[0].updated_at; return true; }
+        cloudAt = null;
+        return new Promise(function (ok) { setTimeout(ok, 100 + Math.random() * 400); }).then(function () { return attempt(left - 1); });
+      });
+    });
+  };
+  var late = new Promise(function (ok, no) { setTimeout(function () { no(new Error('no answer')); }, 45000); }); // a request that never ends must not block later saves
+  pushing = Promise.race([Promise.resolve().then(function () { return attempt(5); }), late]).then(function (ok) {
+    if (!ok) return;
+    syncBad = false; syncMsg = 'Synced at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+  }, function (e) { syncBad = true; cloudAt = null; syncMsg = 'Not synced yet (' + (e.message || 'offline') + '). It tries again on your next change, or when you are back online.'; })
+    .then(function () { pushing = null; renderAcct(); if (pushAgain) { pushAgain = false; return pushCloud(true); } });
+  return pushing;
 }
+var syncBad = false;
 function refreshViews() {
   updateDrillBadge();
   if (libReady && currentTab === 'library') renderLibrary();
@@ -1073,11 +1141,16 @@ function refreshViews() {
   if (currentTab === 'play' && playView === 'menu') renderPlay('menu');
   updateReviewBadge();
 }
-function askNewPassword() {
-  var pw = window.prompt('Choose a new password (at least 6 characters):');
-  if (!pw) return;
+var newPw = false; // came from a reset link: Account asks for the new password
+function openAcct() { var d = $id('acctDlg'); if (!d.open) d.showModal(); renderAcct(); }
+function setNewPw(on) { newPw = on; try { if (on) sessionStorage.setItem('openingTrainer.newPw', '1'); else sessionStorage.removeItem('openingTrainer.newPw'); } catch (e) {} } // survives the reload when accounts switch
+function askNewPassword() { setNewPw(true); acctMsg = ''; acctBad = false; openAcct(); }
+function saveNewPassword() {
+  var pw = $id('acctNew').value;
+  if (pw.length < 6) { acctMsg = 'Passwords are at least 6 characters.'; acctBad = true; renderAcct(); return; }
   sb.auth.updateUser({ password: pw }).then(function (r) {
-    acctMsg = r.error ? r.error.message : 'Password changed.'; acctBad = !!r.error; renderAcct();
+    acctMsg = r.error ? r.error.message : 'Password changed.'; acctBad = !!r.error; if (!r.error) setNewPw(false);
+    renderAcct();
   });
 }
 function acctField(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
@@ -1095,6 +1168,7 @@ function acctAction(act) {
     if (act !== 'forgot' && pw.length < 6) { done('Passwords are at least 6 characters.', true); return; }
     done('Please wait…');
   }
+  if (act === 'newpw') { saveNewPassword(); return; }
   if (act === 'signin') sb.auth.signInWithPassword({ email: email, password: pw }).then(function (r) { done(r.error ? r.error.message : 'Signed in.', r.error); });
   var shared = !!lsGet(OWNER_KEY); // the progress here already belongs to another account
   if (act === 'signup') sb.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: back } }).then(function (r) {
@@ -1120,10 +1194,25 @@ function importBackup(file) {
   r.onload = function () {
     try {
       var d = JSON.parse(r.result);
-      if (!d || typeof d.progress !== 'object') throw new Error('bad');
+      if (!d || !d.progress || typeof d.progress !== 'object') throw new Error('bad');
+      var nums = function (o) { for (var k in o) if (/^(ok|bad|i|best|streak|lost|lines|done|newDone|level|reps|lapses|s|d|t|last|due)$/.test(k) && typeof o[k] !== 'number' && !/^\d{4}-\d\d-\d\d$/.test(o[k])) delete o[k]; return o; }; // these are shown and calculated with
+      [d.cards, d.hist, d.tactics && d.tactics.lv].forEach(function (o) { for (var k in o || {}) nums(o[k] || {}); });
+      [d.tactics, d.daily, d.puz].forEach(function (o) { nums(o || {}); });
+      var RC = (d.rep && d.rep.courses) || {};
+      for (var ck in RC) if (!RC[ck] || !RC[ck].deleted && (typeof RC[ck].name !== 'string' || !Array.isArray(RC[ck].lines))) delete RC[ck];
       // a backup made before a reset is still wanted: date its entries after the reset so the merge keeps them
       [d.progress, d.cards || {}].forEach(function (o) { for (var k in o) if (o[k]) o[k].t = Math.max(o[k].t || 0, data.resetAt || 0); });
-      for (var gk in d.games || {}) if (d.games[gk]) delete d.games[gk].why; // shown as HTML, so never taken from a file: it is worked out again
+      // loading a backup asks for its games and repertoires back, also the ones deleted since
+      var now = Date.now(), mine = (data.rep && data.rep.courses) || {};
+      for (var back in d.games || {}) if (d.games[back] && (data.gone || {})[back]) d.games[back].t = now;
+      for (var rk in RC) if (!RC[rk].deleted && mine[rk] && mine[rk].deleted) { RC[rk].t = now; RC[rk].lines.forEach(function (l) { if (l) l.t = now; }); }
+      for (var gk in d.games || {}) { // shown on the page: take only what has the right shape; `why` is HTML, so it is always worked out again
+        var x = d.games[gk];
+        if (!x || !Array.isArray(x.moves)) { delete d.games[gk]; continue; }
+        delete x.why;
+        if (!Array.isArray(x.grades) || !x.grades.every(function (g) { return GRADES[g]; }) || !x.acc || isNaN(x.acc.w) || isNaN(x.acc.b)) x.grades = null;
+        else x.acc = { w: +x.acc.w, b: +x.acc.b };
+      }
       data = mergeData(data, d); saveData(); if (libReady) rebuildLines(); refreshViews();
       acctMsg = 'Backup loaded: ' + Object.keys(d.progress).length + ' lines merged in.'; acctBad = false;
     } catch (e) { acctMsg = 'That file is not an Opening Trainer backup.'; acctBad = true; }
@@ -1133,14 +1222,15 @@ function importBackup(file) {
 }
 function renderAcct() {
   var btn = document.getElementById('tab-account');
-  btn.textContent = sbUser ? '● ' + (sbUser.email || 'Account').split('@')[0] : 'Account';
+  btn.textContent = sbUser ? (syncBad ? '⚠ ' : '● ') + (sbUser.email || 'Account').split('@')[0] : 'Account';
   btn.classList.toggle('on', !!sbUser);
-  btn.title = sbUser ? 'Signed in as ' + sbUser.email : 'Sign in, daily limits, backup';
+  btn.title = sbUser ? (syncBad ? 'Not synced yet. ' : '') + 'Signed in as ' + sbUser.email : 'Sign in, daily limits, backup';
   var body = document.getElementById('acctBody'), dlg = document.getElementById('acctDlg');
   if (!dlg.open) return;
   var st = settings(), dd = daily(), h = '<button type="button" class="ghost dlg-close" data-acct="close" aria-label="Close">✕</button><h3>Account</h3>';
   if (!cloudOn()) h += '<p>Accounts are not switched on in this copy of the app yet (see the README, "Accounts"). Your progress is saved on this device.</p>';
   else if (!sb) h += '<p>' + esc(syncMsg || 'Loading sign-in…') + '</p>';
+  else if (sbUser && newPw) h += '<p>Choose a new password for <b>' + esc(sbUser.email || '') + '</b>.</p><form onsubmit="return false"><label class="f" for="acctNew">New password (at least 6 characters)</label><input type="password" id="acctNew" autocomplete="new-password" minlength="6" required><div class="row"><button type="submit" class="primary" data-acct="newpw">Save password</button></div></form>';
   else if (sbUser) {
     h += '<p>Signed in as <b>' + esc(sbUser.email || '') + '</b>. Your progress syncs to every device where you sign in.</p><p>' + esc(syncMsg) + '</p>' +
       '<div class="row"><button type="button" data-acct="sync">Sync now</button><button type="button" data-acct="signout">Sign out</button></div>';
@@ -1152,14 +1242,16 @@ function renderAcct() {
       '<button type="button" class="ghost" data-acct="forgot">Forgot password</button></div></form>';
   }
   h += '<div class="amsg' + (acctBad ? ' bad' : '') + '" role="status">' + esc(acctMsg) + '</div>' +
-    '<h3>Daily limits</h3><p>Drill gives you at most this many lines a day, so reviews never pile up. Today: ' + dd.done + ' done, ' + dd.newDone + ' new.</p>' +
+    '<h3>Daily limits</h3><p>Practice gives you at most this many lines a day, so reviews never pile up. Today: ' + dd.done + ' done, ' + dd.newDone + ' new.</p>' +
     '<div class="row"><label class="check">Lines a day <input type="number" id="setMax" min="1" max="500" value="' + st.maxReviews + '"></label>' +
     '<label class="check">New lines a day <input type="number" id="setNew" min="0" max="100" value="' + st.maxNew + '"></label></div>' +
     '<h3>Sound</h3><label class="check"><input type="checkbox" id="setSound"' + (st.sound ? ' checked' : '') + '> Sound effects for moves and buttons</label>' +
     '<h3>Backup</h3><p>Save your progress to a file, or load one (it is merged with what is here).</p>' +
     '<div class="row"><button type="button" data-acct="exportpgn">Download my repertoire (PGN)</button><button type="button" data-acct="export">Download backup</button><button type="button" data-acct="import">Load backup</button>' +
     '<input type="file" id="acctFile" accept=".json,application/json" class="hidden"></div>';
+  var typed = $id('acctNew') && $id('acctNew').value; // a sync finishing must not wipe a half-typed password
   body.innerHTML = h;
+  if (typed && $id('acctNew')) { $id('acctNew').value = typed; $id('acctNew').focus(); }
 }
 function wireAcct() {
   var dlg = document.getElementById('acctDlg');
@@ -1242,7 +1334,7 @@ async function fetchLibrary() {
       try {
         if (c.load_pgn(r.pgn)) {
           var h = c.history();
-          if (h.length) out.push({ id: r.eco + '-' + r.rowIndex, eco: r.eco, name: r.name, pgn: r.pgn, moves: h });
+          if (h.length) out.push({ id: r.eco + '-' + r.rowIndex, eco: r.eco, name: r.name, pgn: r.pgn, moves: h, fen: c.fen() }); // fen: the final position, for the mini board
         }
       } catch (e) { /* skip row */ }
     }
@@ -1265,6 +1357,30 @@ async function validate(list) {
     if (i % 300 === 299) { setLibStatus('Checking opening library… ' + Math.round(100 * i / list.length) + '%'); await tick(); }
   }
   return ok;
+}
+var libFailed = false;
+function libWait() {
+  return libFailed ? '<div class="msg">The opening library could not be downloaded. Check your internet.</div><div class="row"><button type="button" class="primary" onclick="startLibrary()">Try again</button></div>'
+    : '<div class="msg">Loading the opening library…</div>';
+}
+async function startLibrary() {
+  libFailed = false;
+  if (REP_TABS.indexOf(currentTab) >= 0) route();
+  try {
+    await loadLibrary();
+    rebuildLines();
+    libReady = lines.length > 0;
+    selfTest();
+    if (!libReady) throw new Error('no lines');
+  } catch (e) {
+    libFailed = true;
+    setLibStatus(NO_LIB_MSG);
+    if (REP_TABS.indexOf(currentTab) >= 0) route();
+    return;
+  }
+  setLibStatus('');
+  updateDrillBadge();
+  if (REP_TABS.indexOf(currentTab) >= 0 || (currentTab === 'play' && playView === 'bot')) route(); // other pages don't use the library: leave them as they are
 }
 async function loadLibrary() {
   var list = null;
@@ -1357,11 +1473,12 @@ function buildFamilies() {
 var GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 // the pieces `col` has captured, and their points lead (pawn 1, knight 3, bishop 3, rook 5, queen 9), as shown beside a player's name
 function capturedHtml(chess, col) {
-  var start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, left = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } }, val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, pts = { w: 0, b: 0 };
-  chess.board().forEach(function (row) { row.forEach(function (x) { if (x && x.type !== 'k') { left[x.color][x.type]++; pts[x.color] += val[x.type]; } }); });
+  var taken = { p: 0, n: 0, b: 0, r: 0, q: 0 }, val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, pts = { w: 0, b: 0 };
+  chess.board().forEach(function (row) { row.forEach(function (x) { if (x && x.type !== 'k') pts[x.color] += val[x.type]; }); });
+  chess.history({ verbose: true }).forEach(function (m) { if (m.captured && m.color === col) taken[m.captured]++; });
   var opp = col === 'w' ? 'b' : 'w', html = '';
   ['p', 'n', 'b', 'r', 'q'].forEach(function (t) {
-    var n = Math.max(0, start[t] - left[opp][t]); // shortcut: promotions can hide a capture, fine for a display
+    var n = taken[t];
     if (!n) return;
     html += '<span class="capg">';
     for (var i = 0; i < n; i++) html += '<i data-p="' + opp + t.toUpperCase() + '" class="' + opp + '">' + GLYPH[t] + '\uFE0E</i>';
@@ -1387,9 +1504,16 @@ function buildBoard(el, onTap) {
     b.type = 'button';
     b.className = 'sq';
     if (onTap) b.addEventListener('click', function (ev) { onTap(this.dataset.sq, ev); });
-    else b.tabIndex = -1;
+    b.tabIndex = onTap && i === 56 ? 0 : -1; // one Tab stop for the whole board; the arrow keys move between squares
     el.appendChild(b);
   }
+  if (onTap) el.addEventListener('keydown', function (e) {
+    var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key], k = [].indexOf.call(el.children, e.target);
+    if (!d || k < 0 || k > 63 || !e.target.matches(':focus-visible')) return; // after a mouse click the arrows still step through the game
+    e.preventDefault(); e.stopPropagation();
+    if (d === -1 && k % 8 === 0 || d === 1 && k % 8 === 7 || k + d < 0 || k + d > 63) return;
+    e.target.tabIndex = -1; el.children[k + d].tabIndex = 0; el.children[k + d].focus();
+  });
   annWire(el);
 }
 /* ---------- your own arrows and highlights, on every board ----------
@@ -1509,7 +1633,7 @@ function drawArrows(el, orient, arrows, layer) {
   svg.innerHTML = html;
 }
 // piece images (cburnett set from the Lichess project, CC BY-SA 3.0, by Colin M.L. Burnett); symbols stay as the fallback
-var PIECE_URL = 'https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/';
+var PIECE_URL = 'https://cdn.jsdelivr.net/gh/lichess-org/lila@5b44d719ec5913dd62aa965f4b8d21e60a00c2c1/public/piece/cburnett/';
 function loadPieceImages() {
   if (settings().pieces === 'symbols') { document.body.classList.remove('pimg'); return; }
   var ids = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'], left = ids.length, failed = false, css = '';
@@ -1561,6 +1685,26 @@ function lastMove(chess) {
 
 /* ---------- routing (hash, so Back works on phone and desktop) ---------- */
 var currentTab = 'home', openFam = null, lastLibHash = '#/library', renderedFam = undefined, quizMode = null;
+// replace a panel's content without losing keyboard focus, and keep the current move of a long game in sight
+function setPanel(el, html) {
+  var f = el.contains(document.activeElement) && document.activeElement, key = f && JSON.stringify(f.dataset);
+  el.innerHTML = html;
+  var list = el.querySelector('.movelist'), all = list && list.querySelectorAll('.mvb'), cur = list && (list.querySelector('.cur') || all[all.length - 1]);
+  if (cur) list.scrollTop = cur.offsetTop - list.clientHeight / 2;
+  if (!f) return;
+  var n = [].find.call(el.querySelectorAll('button'), function (b) { return !b.disabled && JSON.stringify(b.dataset) === key; }) || el.querySelector('h2');
+  if (!n) return;
+  if (n.tagName === 'H2') n.tabIndex = -1;
+  n.focus({ preventScroll: true });
+}
+// tell a screen reader what just happened (the panels themselves are redrawn too often to be read out)
+function say(text) { var l = $id('live'); if (text && l.textContent !== text) l.textContent = text; }
+function moveWords(m) {
+  return (m.color === 'w' ? 'White' : 'Black') + ': ' + (/^O-O-O/.test(m.san) ? 'castles queenside' : /^O-O/.test(m.san) ? 'castles kingside' :
+    PIECE_WORD[m.piece] + (m.captured ? ' takes ' + PIECE_WORD[m.captured] + ' on ' : ' to ') + m.to + (m.promotion ? ', becomes a ' + PIECE_WORD[m.promotion] : '')) + (/#/.test(m.san) ? ', checkmate' : /\+/.test(m.san) ? ', check' : '');
+}
+function netMsg(e) { return e instanceof TypeError || !e || !e.message ? 'Could not connect. Check your internet and try again.' : e.message; }
+function goInstead(hash) { location.replace(hash); } // for a page that doesn't exist: Back must not lead to it again
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 function famHash(name) { return '#/opening/' + encodeURIComponent(name); }
 function route() {
@@ -1589,6 +1733,7 @@ function route() {
 var REP_TABS = ['home', 'library', 'learn', 'drill', 'quiz'];
 function showTab(name, mode) {
   var changed = currentTab !== name || ((name === 'quiz' || name === 'guide' || name === 'struct' || name === 'play' || name === 'analysis' || name === 'basics' || name === 'tactics') && quizMode !== mode);
+  var inside = changed && document.activeElement && document.activeElement.closest && document.activeElement.closest('main > section');
   currentTab = name;
   quizMode = mode;
   var view = name === 'review' ? 'guide' : name;
@@ -1620,6 +1765,9 @@ function showTab(name, mode) {
   if (name === 'drill') openDrill();
   if (name === 'quiz') openQuiz(mode);
   if (changed && name !== 'library') window.scrollTo(0, 0);
+  if (inside) { var sec = $id('view-' + view); sec.tabIndex = -1; sec.focus({ preventScroll: true }); } // the button that was pressed is gone
+  ['hub', 'school', 'courses', 'play', 'review', 'rep'].forEach(function (t) { if (t === main) $id('tab-' + t).setAttribute('aria-current', 'page'); else $id('tab-' + t).removeAttribute('aria-current'); });
+  document.title = { hub: '', school: 'Learn · ', courses: 'Courses · ', play: 'Play · ', review: 'Review · ', rep: 'Repertoire · ' }[main] + 'Opening Trainer';
 }
 function measureHeader() {
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
@@ -1717,6 +1865,8 @@ function famSummary(f) {
   return (f.custom ? 'Imported PGN' : f.ecoRange) + ' · ' + f.lines.length + ' lines' + (f.custom ? '' : ' · ' + f.main.length + ' main · ' + f.advCount + ' advanced') +
     (s ? ' · ' + s + ' studying · ' + st.pct + '% memorised' : '');
 }
+var advDraw = {}; // group id -> draws its lines, until that has been done
+function advFill(d) { if (advDraw[d.id]) { d.lastElementChild.innerHTML = advDraw[d.id](); advDraw[d.id] = null; } }
 function renderOpeningPage() {
   var page = document.getElementById('libPage');
   var f = openFam && famByName[openFam];
@@ -1773,11 +1923,16 @@ function renderOpeningPage() {
   if (!main.length) html += '<p class="muted">No main lines match.</p>';
   html += '</section><section class="sec" id="sec-adv"><h3>Advanced lines</h3>' +
     '<p class="hint">Deeper sub-variations, grouped under the main line they grow from.</p>';
+  // big openings have hundreds of advanced lines: a group's lines are drawn when it is opened
+  var openAll = shownN <= 60, was = renderedFam === f.name ? [].map.call(page.querySelectorAll('.advg[open]'), function (d) { return d.id; }) : [];
+  advDraw = {};
   groups.forEach(function (x) {
-    html += '<h4 class="sub" id="adv-' + x.g.id + '">' + esc(x.g.label) +
+    var gid = 'adv-' + x.g.id, open = openAll || was.indexOf(gid) >= 0;
+    advDraw[gid] = function () { return x.ls.map(function (l) { return lineCard(l, q, only); }).join(''); };
+    html += '<details class="advg" id="' + gid + '"' + (open ? ' open' : '') + '><summary><h4 class="sub">' + esc(x.g.label) +
       (x.g.prefix !== f.name ? '<span class="tag">' + esc(x.g.prefix) + '</span>' : '') +
-      '<span class="cnt">' + x.ls.length + (x.ls.length === 1 ? ' line' : ' lines') + '</span></h4>';
-    x.ls.forEach(function (l) { html += lineCard(l, q, only); });
+      '<span class="cnt">' + x.ls.length + (x.ls.length === 1 ? ' line' : ' lines') + '</span></h4></summary><div>' + (open ? advDraw[gid]() : '') + '</div></details>';
+    if (open) advDraw[gid] = null;
   });
   if (!groups.length) html += '<p class="muted">' + (f.advCount ? 'No advanced lines match.' : 'This opening has no advanced lines.') + '</p>';
   html += '</section>';
@@ -1808,7 +1963,7 @@ function onLibClick(e) {
   if (act === 'addlines') { var cf = famByName[openFam]; openImport(cf && rep().courses[cf.course] ? rep().courses[cf.course].name : ''); return; }
   if (act === 'exportcourse') { exportCourse(openFam); return; }
   if (act === 'deletecourse') { deleteCourse(openFam); return; }
-  if (act === 'jump') { var el = document.getElementById(t.dataset.target); if (el) el.scrollIntoView({ block: 'start' }); return; }
+  if (act === 'jump') { var el = document.getElementById(t.dataset.target); if (el && el.tagName === 'DETAILS') { advFill(el); el.open = true; } if (el) el.scrollIntoView({ block: 'start' }); return; }
   if (act === 'clearfilter') { $id('search').value = ''; $id('libFilter').value = ''; renderLibrary(); return; }
   if (act === 'drillmain' || act === 'drilladv') {
     var dl = act === 'drillmain' ? pageMain : pageAdv;
@@ -2088,8 +2243,11 @@ function learnAttempt(from, to) {
   learnAuto();
 }
 // moves other lines (this opening, the Learn set, your studied lines) play from the current position: {san: line}
+var forkCache = {};
 function learnForks() {
-  var k = posKey(learnChess.fen()), exp = byId[learnId].play[learnPly], out = {};
+  var ck = learnId + ':' + learnPly;
+  if (forkCache[ck]) return forkCache[ck]; // slow in big openings; emptied when the line or the library changes
+  var k = posKey(learnChess.fen()), exp = byId[learnId].play[learnPly], out = forkCache[ck] = {};
   famByName[byId[learnId].fam].lines.concat(learnQueue, studiedLines()).forEach(function (x) {
     if (x === byId[learnId]) return;
     var mv = playMoves(x, prog(learnId).colour), c = new Chess();
@@ -2144,6 +2302,7 @@ function buildLearnSelect() {
   learnSelectBuilt = true;
 }
 function openLearn() {
+  forkCache = {}; // Study ticks may have changed
   var has = libReady && lines.length > 0;
   document.getElementById('learnEmpty').classList.toggle('hidden', has);
   ['learnSelect', 'learnReset', 'learnBack', 'learnNext', 'learnFlip', 'learnPrevLine', 'learnNextLine'].forEach(function (i) { document.getElementById(i).disabled = !has; });
@@ -2156,6 +2315,7 @@ function openLearn() {
   if (learnLoaded !== learnId) setLearnLine(learnId); else renderLearn();
 }
 function setLearnLine(id) {
+  forkCache = {};
   learnId = id;
   learnLoaded = id;
   document.getElementById('learnSelect').value = id;
@@ -2186,6 +2346,7 @@ function setLearnLine(id) {
       var ply = learnPly;
       setLearnLine(id);
       learnGoto(ply);
+      learnAuto(); // learnGoto stopped the opponent's move
     }, function () { /* offline: the named moves still work */ });
   }
 }
@@ -2512,13 +2673,14 @@ function allStudied() {
       return da < db ? -1 : da > db ? 1 : a.name.localeCompare(b.name);
     });
 }
+var TO_LIB = '<div class="row"><button type="button" class="primary" onclick="go(\'#/library\')">Open the Library</button></div>';
 function openDrill() {
   if (D && !D.finished) { renderDrill(); return; }
   D = null;
   var intro = document.getElementById('drillIntro');
   document.getElementById('drillPlay').classList.add('hidden');
   intro.classList.remove('hidden');
-  if (!libReady) { intro.innerHTML = '<div class="msg">The opening library is not loaded yet.</div>'; return; }
+  if (!libReady) { intro.innerHTML = libWait(); return; }
   var q = dueQueue(), more = dueQueue(true).length;
   if (q.length) { startDrill(q, false); return; }
   if (more) {
@@ -2529,7 +2691,7 @@ function openDrill() {
     return;
   }
   if (!allStudied().length) {
-    intro.innerHTML = '<div class="msg">Tick Study on a line in the Library.</div>';
+    intro.innerHTML = '<div class="msg">Tick Study on a line in the Library.</div>' + TO_LIB;
   } else {
     intro.innerHTML = '<div class="msg">Nothing due today</div>' +
       '<div class="row"><button type="button" id="drillAnyway" class="primary">Practise all studied lines anyway</button></div>';
@@ -2565,6 +2727,7 @@ function startLine() {
     // skip a line already covered by one drilled clean this session (same moves, or a shorter part of them)
     if (D.queue.length > 1 && D.cleanKeys.some(function (k) { return k === key || k.indexOf(key + ' ') === 0; })) {
       setProg(l.id, { learned: true, learnedPlies: D.moves.length });
+      cleanRun(l.id);
       D.skipped++;
       if (D.idx + 1 < D.queue.length) { D.idx++; startLine(); return; }
       document.getElementById('drillNext').classList.add('hidden'); document.getElementById('drillAgain').classList.add('hidden');
@@ -2699,6 +2862,18 @@ function onDrillTap(sq, ev) {
   if (ev && ev.detail !== 0) return;
   tapOn(practiceCtl, sq);
 }
+// which piece should the pawn become? done('q' | 'r' | 'b' | 'n'), or done(null) when closed. Any other move goes straight through
+function askPromo(chess, from, to, done) {
+  var p = chess.get(from), dlg = $id('promoDlg'), pick = null;
+  if (!p || p.type !== 'p' || !/[18]$/.test(to)) { done('q'); return; }
+  dlg.querySelector('.promo').innerHTML = ['q', 'r', 'b', 'n'].map(function (t) {
+    return '<button type="button" data-pp="' + t + '"><i class="' + p.color + '" data-p="' + p.color + t.toUpperCase() + '">' + GLYPH[t] + '\uFE0E</i>' + PIECE_WORD[t] + '</button>';
+  }).join('');
+  var opened = Date.now(); // the tap that opened this can still click on it
+  dlg.onclick = function (e) { if (Date.now() - opened < 250 && e.detail) return; var b = e.target.closest('[data-pp]'); if (b) pick = b.dataset.pp; if (b || e.target === dlg) dlg.close(); };
+  dlg.onclose = function () { done(pick); };
+  dlg.showModal();
+}
 function wireDrag(board, ctl) {
   var drag = null;
   function cleanup() {
@@ -2821,6 +2996,12 @@ function drillShow() {
 }
 // spread longer intervals by about ±10% so lines learned together don't all come back on the same day
 function fuzzDays(d) { return d < 7 ? d : d + Math.round((Math.random() - 0.5) * d * 0.2); }
+function isDue(p) { return !p.due || p.due <= today(); }
+// the next review moves further away only when the line was due: extra practice on the same day must not push it out for months
+function cleanRun(id) {
+  var p = prog(id), box = Math.min(p.box + 1, MAX_BOX);
+  setProg(id, isDue(p) ? { box: box, due: addDays(fuzzDays(DAYS[box])), lastResult: 'correct' } : { lastResult: 'correct' });
+}
 function completeRun() {
   D.complete = true;
   clearDrillTimer();
@@ -2828,12 +3009,10 @@ function completeRun() {
   var n = missCount();
   if (!D.scheduled) { // spaced repetition from the first run only
     D.scheduled = true;
-    var p = prog(D.line.id), box, due, res, dd = daily();
-    dd.done++; if (p.lastResult === null) dd.newDone++;
-    data.daily = dd;
-    if (!n) { box = Math.min(p.box + 1, MAX_BOX); due = addDays(fuzzDays(DAYS[box])); res = 'correct'; D.correct++; }
-    else { box = p.box >= 1 ? Math.max(1, p.box - 1) : 0; due = addDays(1); res = 'wrong'; D.review++; }
-    setProg(D.line.id, { box: box, due: due, lastResult: res });
+    var p = prog(D.line.id), dd = daily();
+    if (isDue(p)) { dd.done++; if (p.lastResult === null) dd.newDone++; data.daily = dd; }
+    if (!n) { D.correct++; cleanRun(D.line.id); }
+    else { D.review++; setProg(D.line.id, { box: p.box >= 1 ? Math.max(1, p.box - 1) : 0, due: addDays(1), lastResult: 'wrong' }); }
     D.done++;
   }
   var hasNext = D.idx + 1 < D.queue.length;
@@ -2917,10 +3096,12 @@ function renderDrill() {
   $('drillHint').disabled = $('drillShow').disabled = !canMove();
   $('drillViewBack').disabled = (live ? D.ply : D.view) === 0;
   $('drillViewFwd').disabled = live;
+  $('drillStop').textContent = D.finished ? 'Done' : 'Stop';
+  $('drillStop').classList.toggle('primary', !!D.finished);
 }
 function drillNextLine() { if (!D || !D.clean || D.idx + 1 >= D.queue.length) return; D.idx++; startLine(); }
 function drillAgain() { if (D && D.complete && !D.clean) startRun(); }
-function drillStop() { clearDrillTimer(); D = null; go(lastLibHash); }
+function drillStop() { var done = D && D.finished; clearDrillTimer(); D = null; go(done ? '#/repertoire' : lastLibHash); }
 
 /* ---------- my repertoire: PGN import and export ----------
    Imported lines keep their moves exactly as written in the PGN (no engine follow-ups are added).
@@ -2935,6 +3116,7 @@ function rebuildLines() {
   liveCourses().forEach(function (co) {
     var famName = libNames[co.name] ? co.name + ' (mine)' : co.name;
     (co.lines || []).forEach(function (x) {
+      if (!x || !Array.isArray(x.moves)) return; // a damaged entry must not take the whole library down
       var c = new Chess(), ok = x.moves.length > 0 && x.moves.every(function (m) { return c.move(m); });
       var id = 'my-' + co.id + '-' + hashStr(x.moves.join(' ')).toString(36);
       if (!ok || seen[id]) return;
@@ -2947,7 +3129,7 @@ function rebuildLines() {
   byId = {};
   lines.forEach(function (l) { byId[l.id] = l; });
   buildFamilies();
-  posNames = null;
+  posNames = null; forkCache = {};
   learnSelectBuilt = false;
 }
 var SAN_RE = /^([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBN])?|O-O(-O)?)[+#]?$/;
@@ -3022,7 +3204,7 @@ function importPGN(text, name, colour, study) {
     r.lines.forEach(function (x) {
       var k = x.moves.join(' ');
       if (have[k]) { res.dup++; return; }
-      have[k] = 1; co.lines.push(x); res.added++;
+      have[k] = 1; x.t = Date.now(); co.lines.push(x); res.added++;
       res.ids.push('my-' + co.id + '-' + hashStr(k).toString(36));
     });
   });
@@ -3082,6 +3264,7 @@ function removeLine(id) {
   if (!co || !confirm('Remove this line from ' + co.name + '?')) return;
   var key = l.moves.join(' ');
   co.lines = co.lines.filter(function (x) { return x.moves.join(' ') !== key; });
+  (co.gone || (co.gone = {}))[key] = Date.now(); // so another device's copy doesn't bring it back
   co.t = Date.now();
   delete data.progress[id];
   saveData(); rebuildLines();
@@ -3090,7 +3273,7 @@ function removeLine(id) {
 function deleteCourse(fam) {
   var f = famByName[fam], co = f && rep().courses[f.course];
   if (!co || !confirm('Delete the repertoire "' + co.name + '" and its ' + f.lines.length + ' lines? Export it as PGN first if you want to keep a copy.')) return;
-  rep().courses[co.id] = { id: co.id, deleted: true, t: Date.now() }; // kept as a marker so other devices delete it too
+  f.lines.forEach(function (l) { if (l.course) rep().courses[l.course] = { id: l.course, deleted: true, t: Date.now() }; }); // two devices can each have made one with this name. Kept as a marker so other devices delete it too
   f.lines.forEach(function (l) { delete data.progress[l.id]; });
   saveData(); rebuildLines(); go('#/library');
 }
@@ -3204,7 +3387,7 @@ function openQuiz(mode) {
   if (Q && Q.mode === mode && !Q.finished) { showQuizPlay(true); renderQuiz(); return; }
   clearQuizTimer(); Q = null; showQuizPlay(false);
   var intro = $id('quizIntro'), puzzle = mode === 'puzzle';
-  if (!libReady) { intro.innerHTML = '<div class="msg">The opening library is not loaded yet.</div>'; return; }
+  if (!libReady) { intro.innerHTML = libWait(); return; }
   var items = puzzle ? puzzleItems() : drillItems(false), any = puzzle ? items : drillItems(true);
   var html = (puzzle ? '<h2>Puzzles</h2><p class="muted">Positions from your repertoire where your move wins material or gives check. Find the continuation, then read why it works.</p>'
     : '<h2>Drill</h2><p class="muted">Positions picked from the lines you have practised. Find your move: one try, no hints. Moves you forget come back sooner, moves you know come back later (FSRS spaced repetition). While your streak is short, the last two moves are played out so you can see how the position arose.</p>') +
@@ -3213,7 +3396,7 @@ function openQuiz(mode) {
   if (items.length) html += '<div class="row"><button type="button" class="primary" id="quizStart">' + (puzzle ? 'Start ' + n + ' puzzles' : 'Start: ' + n + ' of ' + items.length + ' due') + '</button></div>';
   else if (any.length) html += '<div class="msg">Nothing is due right now.</div><div class="row"><button type="button" class="primary" id="quizAnyway">Drill anyway (weakest first)</button></div>';
   else html += '<div class="msg">' + (puzzle ? (studiedLines().length ? 'None of your studied lines has a capture or check for your side yet. Study more lines in the Library.' : 'Tick Study on some lines in the Library first.')
-    : studiedLines().length ? 'Practise some of your lines first (Practice tab). Drill then tests positions from them.' : 'Tick Study on some lines in the Library first.') + '</div>';
+    : studiedLines().length ? 'Practise some of your lines first (Practice tab). Drill then tests positions from them.' : 'Tick Study on some lines in the Library first.') + '</div>' + (studiedLines().length ? '' : TO_LIB);
   intro.innerHTML = html;
   quizSummary = '';
   if ($id('quizStart')) $id('quizStart').onclick = function () { startQuiz(mode, items.slice(0, n)); };
@@ -3332,7 +3515,7 @@ function renderQuiz() {
 /* ---------- home dashboard ---------- */
 function renderHome() {
   var el = $id('homeBody');
-  if (!libReady) { el.innerHTML = '<div class="msg">Loading the opening library…</div>'; return; }
+  if (!libReady) { el.innerHTML = libWait(); return; }
   var h = (data.hist || {})[today()] || { ok: 0, bad: 0, lines: 0 };
   var pq = dueQueue().length, dq = drillItems(false).length, pz = puzzleItems().length;
   var lastL = byId[lsGet(LAST_KEY)];
@@ -3396,8 +3579,8 @@ function onHomeClick(e) {
 
 /* ---------- self-check (runs once at start; failures show in the console) ---------- */
 function selfTest() {
-  var c1 = fsrsNext(null, 3, 0), c2 = fsrsNext(c1, 3, 3 * 864e5), c3 = fsrsNext(c2, 1, 20 * 864e5);
-  console.assert(c1.s === FSRS_W[2] && c2.s > c1.s && c3.s < c2.s && c3.lapses === 1 && c3.due - 20 * 864e5 === 600000, 'FSRS self-check failed');
+  var t0 = 1.7e12, c1 = fsrsNext(null, 3, t0), c2 = fsrsNext(c1, 3, t0 + 4 * 864e5), c3 = fsrsNext(c2, 1, t0 + 20 * 864e5);
+  console.assert(c1.s === FSRS_W[2] && c2.s > c1.s && c3.s < c2.s && c3.lapses === 1 && Math.round(c2.s) === 15 && c3.due - t0 - 20 * 864e5 === 600000, 'FSRS self-check failed');
   var pg = '[Event "T"]\n\n1. e4 e5 2. Nc3 {Vienna} Nf6 (2... Nc6 3. Bc4 $1 Bc5) 3. f4 d5 *';
   var ls = linesFromGame(parsePGN(pg)[0], 0).lines.map(function (x) { return x.moves.join(' '); });
   console.assert(ls.join('|') === 'e4 e5 Nc3 Nf6 f4 d5|e4 e5 Nc3 Nc6 Bc4 Bc5', 'PGN parse self-check failed: ' + ls.join('|'));
@@ -3464,7 +3647,9 @@ function wire() {
   });
   window.addEventListener('hashchange', route);
   window.addEventListener('resize', measureHeader);
-  document.getElementById('search').addEventListener('input', renderLibrary);
+  document.getElementById('search').addEventListener('input', function () {
+    if (openFam && query() && matchMedia('(max-width: 899px)').matches) go('#/library'); else renderLibrary(); // on a phone an open opening hides the results
+  });
   document.getElementById('search').addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
     var v = visibleFamilies();
@@ -3472,11 +3657,14 @@ function wire() {
   });
   $id('libFilter').addEventListener('change', renderLibrary);
   document.getElementById('view-library').addEventListener('click', onLibClick);
+  $id('libPage').addEventListener('toggle', function (e) { if (e.target.open) advFill(e.target); }, true);
   document.getElementById('resetProgress').addEventListener('click', function () {
-    if (!confirm('Reset what you have learned about every library line? Courses, Learn lessons, puzzles and saved games stay. This cannot be undone.')) return;
+    if (!confirm('Reset what you have learned about every library line? The lines you study stay ticked but start from zero, on all your devices. Courses, Learn lessons, puzzles and saved games stay. This cannot be undone.')) return;
     var ideas = {}; // the course questions share the cards store but are not library lines
     Object.keys(cards()).forEach(function (k) { if (k.indexOf('idea|') === 0) ideas[k] = cards()[k]; });
-    data.progress = {}; data.cards = ideas; data.resetAt = Date.now(); data.daily = undefined;
+    var kept = {}, now = Date.now(); // the lines you chose to study stay chosen, starting from zero
+    Object.keys(data.progress).forEach(function (id) { var p = prog(id); if (p.study) kept[id] = { study: true, colour: p.colour, box: 0, due: today(), lastResult: null, learned: false, learnedPlies: 0, t: now }; });
+    data.progress = kept; data.cards = ideas; data.resetAt = now; data.daily = undefined;
     saveData();
     if (D) { clearDrillTimer(); D = null; }
     renderLibrary();
@@ -3552,6 +3740,7 @@ async function init() {
     setTimeout(function () { if (Date.now() - lastSfx > 60) sfx('tap'); }, 0);
   }, true);
   loadPieceImages();
+  if (navigator.serviceWorker && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () { /* the site works without it */ });
   liFinishSignIn(); // coming back from Lichess's sign-in page
   measureHeader();
   route();
@@ -3566,19 +3755,7 @@ async function init() {
     setLibStatus('Connect to the internet and reload to download the chess rules and opening library.');
     return;
   }
-  try {
-    await loadLibrary();
-    rebuildLines();
-    libReady = lines.length > 0;
-    selfTest();
-    if (!libReady) throw new Error('no lines');
-  } catch (e) {
-    setLibStatus(NO_LIB_MSG);
-    return;
-  }
-  setLibStatus('');
-  updateDrillBadge();
-  if (['guide', 'review', 'game', 'analysis', 'basics', 'tactics'].indexOf(currentTab) < 0) route(); // a running lesson, game or analysis keeps its state
+  await startLibrary();
 }
 init();
 </script>

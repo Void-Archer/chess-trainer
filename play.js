@@ -133,7 +133,7 @@ function analyseGame(sans, onStep, isStopped) {
     var ch = new Chess(fens[i]);
     var job = ch.game_over() ? Promise.resolve(terminalLines(fens[i])) : sfAnalyse(fens[i], 13, 3);
     return job.then(function (lines) {
-      if (!lines.length) lines = [{ score: 0, uci: null, pv: [] }];
+      if (!lines.length) throw new Error('The engine did not answer.'); // never grade a game from nothing
       res[i] = lines;
       R.evals[i] = Math.round(lines[0].score * (fens[i].split(' ')[1] === 'w' ? 1 : -1)); // white's point of view
       if (i === 0) return null;
@@ -242,8 +242,17 @@ function saveGame(g) {
   saveData();
   return g;
 }
+// the id is remembered, so a copy on another device or in the cloud can't bring the game back
+function deleteGame(id) {
+  delete gamesStore()[id];
+  (data.gone || (data.gone = {}))[id] = Date.now();
+  saveData();
+}
 function gameTitle(g) { return esc(g.white) + ' vs ' + esc(g.black); }
-function resultText(g) { return g.result === '1-0' ? 'White won' : g.result === '0-1' ? 'Black won' : g.result === '1/2-1/2' ? 'Draw' : 'Unfinished'; }
+function resultText(g) {
+  if (g.side && /^[01]-[01]$/.test(g.result)) return (g.result === '1-0') === (g.side === 'w') ? 'You won' : 'You lost';
+  return g.result === '1-0' ? 'White won' : g.result === '0-1' ? 'Black won' : g.result === '1/2-1/2' ? 'Draw' : 'Unfinished';
+}
 
 /* ---------- Play page ---------- */
 var playView = 'menu', ccState = { user: '', months: [], idx: -1, games: [], msg: '', busy: false };
@@ -251,7 +260,7 @@ function renderPlay(sub) {
   playView = sub || 'menu';
   var el = $id('playBody');
   if (playView === 'bot') { el.innerHTML = botSetupHtml(); return; }
-  if (playView === 'live') { renderLive(); return; }
+  if (playView === 'live') { if (li.user) liPlaying(); renderLive(); return; }
   if (playView === 'chesscom') { el.innerHTML = ccHtml(); return; }
   if (playView === 'people') { renderPeople(); return; }
   var S = gamesStore(), list = Object.keys(S).map(function (k) { return S[k]; }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
@@ -307,7 +316,7 @@ function botSetupHtml() {
   return '<div class="ghead"><button type="button" class="ghost" data-pl="menu">◀ Play</button></div><h1 class="ptitle">Play a bot</h1>' +
     '<section class="panel"><h3>Level</h3><div class="lvlrow"><input type="range" id="botLevel" min="1" max="10" value="' + lvl + '" aria-label="Bot level">' +
     '<span id="botLevelTxt" class="lvltxt">Level ' + lvl + ': ' + BOT_NAMES[lvl - 1] + '</span></div></section>' +
-    '<section class="panel"><h3>Your colour</h3><div class="seg" role="radiogroup">' + ['white', 'random', 'black'].map(function (x) {
+    '<section class="panel"><h3>Your colour</h3><div class="seg" role="group" aria-label="Your colour">' + ['white', 'random', 'black'].map(function (x) {
       return '<button type="button" data-colour="' + x + '" aria-pressed="' + (col === x) + '">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div></section>' +
     '<section class="panel"><h3>Openings the bot plays</h3>' +
     ['any', 'all', 'pick'].map(function (x) {
@@ -361,6 +370,7 @@ function ensurePBoard() {
   wireDrag(b, playCtl);
 }
 function botStart() {
+  if ((botSaved() || (gameOn() && P.live === 'bot' && P.chess.history().length > 1)) && !confirm('You have an unfinished bot game. Start a new one and lose it?')) return;
   if (P && P.live !== 'bot' && !P.over && !confirm('You are in a live game and your clock is running. Start a bot game anyway?')) return;
   var c = botCfg(), lvl = c.level || 3, col = c.colour || 'random';
   if (col === 'random') col = Math.random() < .5 ? 'white' : 'black';
@@ -395,14 +405,22 @@ function drillStart(id) {
 }
 function openGame() {
   if (!P && !Chess) { $id('pPanel').innerHTML = '<div class="msg">Loading…</div>'; return; }
-  if (!P && ((botSaved() || {}).away || !botRestore())) { go('#/play'); return; }
+  if (!P && ((botSaved() || {}).away || !botRestore())) { goInstead('#/play'); return; }
   ensurePBoard();
   renderGame();
 }
 function playUserMove(from, to) {
-  var m = P.chess.move({ from: from, to: to, promotion: 'q' });
+  var me = P, at = P.chess.fen();
+  askPromo(P.chess, from, to, function (piece) { // the game may have ended or changed while the choice was open
+    if (P !== me || P.over || P.chess.fen() !== at) return;
+    if (piece) playUserMoveAs(from, to, piece); else { P.sel = null; P.dots = []; renderGame(); }
+  });
+}
+function playUserMoveAs(from, to, piece) {
+  var m = P.chess.move({ from: from, to: to, promotion: piece });
   P.sel = null; P.dots = [];
   if (!m) { renderGame(); return; }
+  P.msg = ''; P.msgCls = ''; // whatever was said about the last position is over
   sfxMove(m.san);
   $id('pBoard').anim = null;
   if (P.live === 'lichess') { liSendMove(m); renderGame(); return; }
@@ -418,9 +436,9 @@ function botMove() {
   P.busy = true;
   var t0 = Date.now(), ch = P.chess, hist = ch.history();
   var finish = function (mv) {
-    if (P !== me || P.token !== token) return;
+    if (P !== me || P.token !== token || P.over) return;
     setTimeout(function () {
-      if (P !== me || P.token !== token) return;
+      if (P !== me || P.token !== token || P.over) return; // resigned while it was thinking
       var m = mv && ch.move(mv);
       if (!m) { var ms = ch.moves({ verbose: true }); m = ms.length ? ch.move(ms[Math.floor(Math.random() * ms.length)]) : null; }
       P.busy = false;
@@ -465,20 +483,24 @@ function endGame(result, why) {
     saveData(); renderGame(); return;
   }
   if (P.live === 'bot') try { localStorage.removeItem(BOT_KEY); } catch (e) { /* storage off */ }
-  var g = saveGame({ id: P.id, src: P.live, srcLabel: P.srcLabel || (P.live === 'bot' ? 'Bot level ' + P.level : 'Lichess'), white: P.white, black: P.black, result: result, date: new Date().toISOString().slice(0, 10), moves: P.chess.history(), side: P.side, grades: null, url: P.url || null });
-  P.savedId = g.id;
+  keepGame(result);
   renderGame();
+}
+function keepGame(result) {
+  P.savedId = saveGame({ id: P.id, src: P.live, srcLabel: P.srcLabel || (P.live === 'bot' ? 'Bot level ' + P.level : 'Lichess'), white: P.white, black: P.black, result: result, date: new Date().toISOString().slice(0, 10), moves: P.chess.history(), side: P.side, grades: null, url: P.url || null }).id;
 }
 function botResign() { if (P && !P.over) endGame(P.side === 'w' ? '0-1' : '1-0', 'You resigned.'); }
 function botDrawOffer() {
   if (!P || P.over || P.busy) return;
   if (P.chess.history().length < 40) { P.msg = 'The bot declines: too early for a draw.'; renderGame(); return; }
+  var me = P;
   P.busy = true; renderGame();
   sfAnalyse(P.chess.fen(), 10, 1).then(function (r) {
+    if (P !== me || P.over) return;
     P.busy = false;
-    if (r[0] && Math.abs(r[0].score) < 50) endGame('1/2-1/2', 'Draw agreed.');
+    if (r[0] && r[0].score > -50) endGame('1/2-1/2', 'Draw agreed.');
     else { P.msg = 'The bot declines the draw.'; renderGame(); }
-  }, function () { P.busy = false; P.msg = 'The bot declines the draw.'; renderGame(); });
+  }, function () { if (P !== me || P.over) return; P.busy = false; P.msg = 'The bot declines the draw.'; renderGame(); });
 }
 // step through the game's moves like on chess.com; you can move again once you are back at the latest position
 function gameStep(a) {
@@ -510,7 +532,7 @@ function renderGame() {
   var on = P.live === 'online', saved = P.savedId != null;
   var html = '<span class="kicker">' + (P.drill ? 'Endgame practice' : P.live === 'bot' ? 'Bot level ' + P.level + ': ' + BOT_NAMES[P.level - 1] : on ? 'Online game · ' + esc(P.tc || '') : 'Live on Lichess' + (P.rated ? ' (rated)' : '')) + '</span>' +
     (P.drill && !P.over ? '<h2>' + esc(P.drill.drill.goal) + '</h2><p class="lead">' + esc(P.drill.drill.tip) + '</p>' : '') +
-    (P.over ? '<h2>' + resultText({ result: P.result }) + '</h2><p class="lead">' + esc(P.msg) + '</p><div class="row">' +
+    (P.over ? '<h2>' + resultText({ result: P.result, side: P.side }) + '</h2><p class="lead">' + esc(P.msg) + '</p><div class="row">' +
       (P.rematchId ? '<button type="button" class="primary" data-gm="rematchyes">Accept rematch</button>' : '') +
       (saved ? '<button type="button" class="primary" data-gm="analyse">Analyse this game</button>' : '') +
       '<button type="button" data-gm="again">' + (P.drill ? 'Try again' : P.live === 'bot' ? 'Play again' : on ? 'Rematch' : 'New game') + '</button>' + (on ? '<button type="button" data-gm="people">Play people</button>' : '') + '<button type="button" data-gm="menu">' + (P.drill ? 'Back to Learn' : 'Play menu') + '</button></div>'
@@ -518,7 +540,9 @@ function renderGame() {
         (P.drawOffered ? '<div class="row"><span>Your opponent offers a draw.</span><button type="button" data-gm="drawyes">Accept</button><button type="button" data-gm="drawno">Decline</button></div>' : '') +
         '<div class="row">' + (P.drill ? '' : '<button type="button" data-gm="draw">Offer draw</button>') + '<button type="button" data-gm="resign">' + (P.drill ? 'Give up' : 'Resign') + '</button>' + (P.live !== 'bot' && hist.length < 2 ? '<button type="button" data-gm="abort">Abort</button>' : '') + '</div>') +
     '<div class="movelist">' + (mv || '<span class="muted">No moves yet.</span>') + '</div>';
-  $id('pPanel').innerHTML = html;
+  setPanel($id('pPanel'), html);
+  var lm = lastMove(c);
+  if (P.view == null) say((lm && lm.color !== P.side ? moveWords(lm) + '. ' : '') + (P.over ? resultText({ result: P.result, side: P.side }) + '. ' + P.msg : P.msg || turnTxt));
 }
 function onGameClick(e) {
   var b = e.target.closest('button');
@@ -547,7 +571,7 @@ function onGameClick(e) {
 /* ---------- Lichess (Board API: a person playing their own games from another site) ---------- */
 var LI = 'https://lichess.org', LI_KEY = 'openingTrainer.lichessToken';
 // play.js loads before the main script, so read storage directly here (lsGet isn't defined yet)
-var li = { token: (function () { try { return localStorage.getItem(LI_KEY); } catch (e) { return null; } })(), user: null, events: null, seek: null, game: null, msg: '', seeking: false, playing: [] };
+var li = { token: (function () { try { return localStorage.getItem(LI_KEY); } catch (e) { return null; } })(), user: null, events: null, seek: null, game: null, msg: '', seeking: false, playing: [], seen: {} };
 function b64url(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function liRedirect() { return location.origin + location.pathname; }
 function liSignIn() {
@@ -562,6 +586,7 @@ function liSignIn() {
 function liFinishSignIn() {
   var q = new URLSearchParams(location.search), code = q.get('code');
   if (!code && !q.get('error')) return false;
+  if (!sessionStorage.getItem('liPkce')) return false; // not from Lichess: an account email link
   var saved = {}; try { saved = JSON.parse(sessionStorage.getItem('liPkce') || '{}'); } catch (e) {}
   sessionStorage.removeItem('liPkce');
   history.replaceState(null, '', location.pathname + '#/play/live');
@@ -616,6 +641,7 @@ function ndjson(path, opts, onObj, onEnd) {
 }
 var LI_TCS = [['10+0', 10, 0], ['10+5', 10, 5], ['15+10', 15, 10], ['30+0', 30, 0], ['30+20', 30, 20]];
 function renderLive() {
+  if (currentTab !== 'play' || playView !== 'live') return; // a late answer must not replace another page
   var el = $id('playBody');
   var head = '<div class="ghead"><button type="button" class="ghost" data-pl="menu">◀ Play</button></div><h1 class="ptitle">Play live on Lichess</h1>';
   if (!li.token) {
@@ -628,7 +654,7 @@ function renderLive() {
   if (!li.user) {
     el.innerHTML = head + '<div class="msg">Connecting to Lichess…</div>';
     liFetch('/api/account').then(function (r) { return r.json(); }).then(function (j) { li.user = { id: j.id, name: j.username }; liEvents(); liPlaying(); renderLive(); })
-      .catch(function (e) { if (e.message !== '401') { el.innerHTML = head + '<div class="gstat bad">Could not reach Lichess. Check your connection and open this page again.</div>'; } });
+      .catch(function (e) { if (e.message !== '401' && currentTab === 'play' && playView === 'live') { el.innerHTML = head + '<div class="gstat bad">Could not reach Lichess. Check your connection and open this page again.</div>'; } });
     return;
   }
   var rated = lsGet('openingTrainer.liRated') === '1';
@@ -644,7 +670,8 @@ function renderLive() {
 }
 function liPlaying() {
   liFetch('/api/account/playing').then(function (r) { return r.json(); }).then(function (j) {
-    li.playing = j.nowPlaying || [];
+    if (!li.seeking) (j.nowPlaying || []).forEach(function (g) { li.seen[g.gameId] = true; });
+    li.playing = (j.nowPlaying || []).filter(function (g) { return !g.variant || g.variant.key === 'standard'; }); // other starting positions can't be shown here
     if (currentTab === 'play' && playView === 'live') renderLive();
   }).catch(function () {});
 }
@@ -652,13 +679,16 @@ function liEvents() {
   if (li.events) return;
   li.events = ndjson('/api/stream/event', {}, function (ev) {
     if (ev.type === 'gameStart' && ev.game) {
+      var gid = ev.game.gameId || ev.game.id, old = li.seen[gid];
+      li.seen[gid] = true;
+      if (li.seeking && old) return; // Lichess repeats the running games whenever the stream opens
       if (li.seeking) { // the game we were looking for; a game started elsewhere (phone, lichess.org) only shows in the list
         li.seeking = false;
         if (li.seek) { li.seek.abort(); li.seek = null; }
-        liOpenGame(ev.game.gameId || ev.game.id);
+        liOpenGame(gid);
       } else liPlaying();
     }
-  }, function () { li.events = null; });
+  }, function () { li.events = null; if (li.seeking && li.token) setTimeout(liEvents, 3000); }); // still looking: listen again, or the game would start unnoticed
 }
 function liSeek(tc) {
   var t = LI_TCS.filter(function (x) { return x[0] === tc; })[0];
@@ -679,11 +709,19 @@ function liOpenGame(id) {
   botAway();
   if (li.game) li.game.abort();
   P = { live: 'lichess', gameId: id, chess: new Chess(), side: 'w', over: false, busy: false, sel: null, dots: [], wrongSq: [], flip: false, view: null, msg: 'Connecting…', id: 'li-' + id, white: 'White', black: 'Black', url: LI + '/' + id, clock: null };
+  P.busy = true; // no moves before the real position is here
   go('#/game');
-  var me = P;
+  liConnect(P);
+}
+// the game's stream; when it drops (bad network, a sleeping phone) it is opened again
+function liConnect(me) {
+  var id = me.gameId, conn = me.conn = {};
+  clearTimeout(me.retry);
+  if (li.game) li.game.abort();
   li.game = ndjson('/api/board/game/stream/' + id, {}, function (o) {
-    if (P !== me) return;
+    if (P !== me || me.conn !== conn) return;
     if (o.type === 'gameFull') {
+      me.tries = 0; P.busy = false; P.msgCls = '';
       var wn = o.white || {}, bn = o.black || {};
       P.white = (wn.name || wn.id || 'White') + (wn.rating ? ' (' + wn.rating + ')' : '');
       P.black = (bn.name || bn.id || 'Black') + (bn.rating ? ' (' + bn.rating + ')' : '');
@@ -692,9 +730,19 @@ function liOpenGame(id) {
       P.msg = '';
       liApplyState(o.state);
     } else if (o.type === 'gameState') liApplyState(o);
-    else if (o.type === 'opponentGone' && o.gone) { P.msg = 'Your opponent left. You can claim victory on Lichess if they do not come back.'; renderGame(); }
-  }, function () { if (P === me && !P.over) { P.msg = 'Connection to the game closed.'; renderGame(); } });
+    else if (o.type === 'opponentGone') { P.msg = o.gone ? 'Your opponent left. You can claim victory on Lichess if they do not come back.' : ''; renderGame(); }
+  }, function () {
+    if (P !== me || me.conn !== conn || P.over) return;
+    if (!li.token) { P.busy = true; P.msg = 'Your Lichess sign-in has ended. Open Play → Play live to sign in again; the game is still running on Lichess.'; P.msgCls = 'bad'; if (currentTab === 'game') renderGame(); return; }
+    P.msg = 'Connection lost. Reconnecting…'; P.msgCls = 'bad'; if (currentTab === 'game') renderGame();
+    me.tries = (me.tries || 0) + 1;
+    me.retry = setTimeout(function () { if (P === me && !P.over) liConnect(me); }, Math.min(30000, 1500 * Math.pow(2, me.tries)));
+  });
 }
+function liBack() { if (P && P.live === 'lichess' && !P.over) liConnect(P); }
+var liHidden = 0;
+document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') liHidden = Date.now(); else if (Date.now() - liHidden > 10000) liBack(); });
+window.addEventListener('online', liBack);
 function liApplyState(s) {
   var mv = (s.moves || '').split(' ').filter(Boolean), c = new Chess(), last = null;
   mv.forEach(function (u) { last = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }) || last; });
@@ -715,7 +763,7 @@ function liApplyState(s) {
     renderGame();
   } else {
     var res = s.winner === 'white' ? '1-0' : s.winner === 'black' ? '0-1' : '1/2-1/2';
-    var why = { mate: 'Checkmate.', resign: s.winner ? (s.winner[0] === P.side ? 'Your opponent resigned.' : 'You resigned.') : 'Resigned.', outoftime: 'Time ran out.', timeout: 'Your opponent left the game.',
+    var why = { mate: 'Checkmate.', resign: s.winner ? (s.winner[0] === P.side ? 'Your opponent resigned.' : 'You resigned.') : 'Resigned.', outoftime: 'Time ran out.', timeout: s.winner && s.winner[0] !== P.side ? 'You left the game.' : 'Your opponent left the game.',
       draw: 'Draw.', stalemate: 'Stalemate.', aborted: 'Game aborted.', noStart: 'The game never started.' }[s.status] || ('Game over (' + s.status + ').');
     if (s.status === 'aborted' || s.status === 'noStart') { P.over = true; P.msg = why; P.result = '*'; clearInterval(P.clockTimer); renderGame(); return; }
     endGame(res, why);
@@ -724,10 +772,11 @@ function liApplyState(s) {
 }
 function liSendMove(m) {
   var u = m.from + m.to + (m.promotion || '');
-  var me = P, n = P.chess.history().length;
+  var me = P, ch = P.chess, n = ch.history().length;
   var back = function (msg) {
     if (P !== me) return;
-    if (P.chess.history().length === n) P.chess.undo(); // Lichess never got it: take it back so it can be played again
+    if (P.chess !== ch) return; // Lichess has sent the position since, so that one is right
+    if (ch.history().length === n) ch.undo(); // Lichess never got it: take it back so it can be played again
     P.msg = msg; P.msgCls = 'bad'; renderGame();
   };
   liFetch('/api/board/game/' + P.gameId + '/move/' + u, { method: 'POST' }).then(function (r) {
@@ -741,7 +790,7 @@ function ccHtml() {
   var list = s.games.slice().sort(function (a, b) { return b.end_time - a.end_time; });
   return '<div class="ghead"><button type="button" class="ghost" data-pl="menu">◀ Play</button></div><h1 class="ptitle">Import from chess.com</h1>' +
     '<section class="panel"><p class="muted">Enter a chess.com username to load its finished games. Only the username is sent to chess.com.</p>' +
-    '<div class="row"><input type="search" id="ccUser" placeholder="chess.com username" value="' + esc(u) + '" autocomplete="off" spellcheck="false" style="max-width:280px">' +
+    '<div class="row"><input type="search" id="ccUser" aria-label="chess.com username" placeholder="chess.com username" value="' + esc(u) + '" autocomplete="off" spellcheck="false" style="max-width:280px">' +
     '<button type="button" class="primary" data-pl="ccload"' + (s.busy ? ' disabled' : '') + '>Load games</button></div>' +
     (s.msg ? '<div class="gstat">' + esc(s.msg) + '</div>' : '') + '</section>' +
     (list.length ? '<section class="panel"><h3>Games (' + list.length + ')</h3><div class="glist">' + list.map(function (g) {
@@ -774,18 +823,22 @@ function ccLoad(older) {
     var add = (j.games || []).filter(function (g) { return g.rules === 'chess' && g.pgn; });
     s.games = s.games.concat(add);
     s.busy = false; s.msg = add.length ? '' : 'No standard games that month.' + (s.idx > 0 ? ' Try older games.' : '');
-    renderPlay('chesscom');
-  }).catch(function (e) { s.busy = false; s.msg = e.message; renderPlay('chesscom'); });
+    ccShow();
+  }).catch(function (e) { s.busy = false; if (s.idx >= 0 && s.months.length && e.message !== 'No older games.') s.idx++; s.msg = netMsg(e); ccShow(); }); // idx: that month is tried again next time
 }
+function ccShow() { if (currentTab === 'play' && playView === 'chesscom') renderPlay('chesscom'); }
 function ccAnalyse(i) {
   var g = ccState.games[i];
   if (!g) return;
+  var id = 'cc-' + (g.uuid || g.end_time), had = gamesStore()[id];
+  if (had && had.grades) { go('#/analysis/' + encodeURIComponent(id)); return; }
   var c = new Chess();
   var pgn = g.pgn.replace(/\{[^}]*\}/g, '').replace(/\$\d+/g, '');
   if (!c.load_pgn(pgn, { sloppy: true })) { ccState.msg = 'Could not read that game.'; renderPlay('chesscom'); return; }
   var me = ccState.user, w = g.white || {}, b = g.black || {};
   var hdr = c.header ? c.header() : {};
-  var saved = saveGame({ id: 'cc-' + (g.uuid || g.end_time), src: 'chess.com', srcLabel: 'chess.com ' + (g.time_class || ''), white: w.username + ' (' + w.rating + ')', black: b.username + ' (' + b.rating + ')',
+  if (hdr.FEN && hdr.FEN.split(' ')[0] !== new Chess().fen().split(' ')[0]) { ccState.msg = 'That game started from a special position, which this page cannot analyse.'; renderPlay('chesscom'); return; }
+  var saved = saveGame({ id: id, src: 'chess.com', srcLabel: 'chess.com ' + (g.time_class || ''), white: w.username + ' (' + w.rating + ')', black: b.username + ' (' + b.rating + ')',
     result: hdr.Result || '*', date: new Date(g.end_time * 1000).toISOString().slice(0, 10), moves: c.history(),
     side: w.username && w.username.toLowerCase() === me ? 'w' : b.username && b.username.toLowerCase() === me ? 'b' : null, grades: null, url: g.url || null });
   go('#/analysis/' + encodeURIComponent(saved.id));
@@ -796,7 +849,7 @@ var A = null;
 var anaCtl = { st: function () { return A; }, can: function () { return false; }, chess: function () { return A.chess; }, attempt: function () {}, render: function () {} };
 function openAnalysis(id) {
   var g = gamesStore()[id];
-  if (!g) { go('#/play'); return; }
+  if (!g) { goInstead('#/play'); return; }
   if (!Chess) { $id('aPanel').innerHTML = '<div class="msg">Loading…</div>'; return; }
   var b = $id('aBoard');
   if (!b.children.length) buildBoard(b, null);
@@ -827,10 +880,10 @@ function runAnalysis() {
     anaFirstMistake();
     if (currentTab === 'analysis') renderAnalysis();
   }, function () {
-    if (A === me) { me.err = 'The engine could not load. Connect to the internet and open the game again.'; renderAnalysis(); }
+    if (A === me) { me.err = 'The engine did not load or did not answer. Check your internet, then open the game again.'; if (currentTab === 'analysis') renderAnalysis(); }
   });
 }
-function analysisLeave() { if (A && !(A.g.grades)) { A.stopped = true; A = null; } }
+function analysisLeave() { if (A && A.err) A = null; } // a running analysis carries on; a failed one is tried again next time
 function evalGraph(evals, ply) {
   var n = evals.length, W = 600, H = 90;
   if (n < 2) return '';
@@ -861,9 +914,9 @@ function renderAnalysis() {
   $id('aGraph').innerHTML = R && R.evals.length > 1 ? evalGraph(R.evals, ply) : '';
   var counts = function (col) { var o = {}; (R ? R.grades : []).forEach(function (x, i) { if ((i % 2 === 0) === (col === 'w') && x) o[x] = (o[x] || 0) + 1; }); return o; };
   var cw = counts('w'), cb = counts('b');
-  var html = '<span class="kicker">' + esc(g.srcLabel || g.src) + ' · ' + esc(g.date || '') + '</span><h2>' + gameTitle(g) + '</h2><p class="muted">' + resultText(g) + (g.url ? ' · <a href="' + esc(g.url) + '" target="_blank" rel="noopener">view original</a>' : '') + '</p>';
+  var html = '<span class="kicker">' + esc(g.srcLabel || g.src) + ' · ' + esc(g.date || '') + '</span><h2>' + gameTitle(g) + '</h2><p class="muted">' + resultText(g) + (/^https?:/.test(g.url) ? ' · <a href="' + esc(g.url) + '" target="_blank" rel="noopener">view original</a>' : '') + '</p>';
   if (A.err) html += '<div class="gstat bad">' + esc(A.err) + '</div>';
-  else if (!g.grades || !g.why) html += '<div class="aprog"><i style="width:' + A.prog + '%"></i></div><p class="muted">Analysing with Stockfish… ' + A.prog + '%. Grades fill in as it goes.</p>';
+  else if (!g.grades || !g.why) html += '<div class="aprog"><i style="width:' + A.prog + '%"></i></div><p class="muted">Analysing with Stockfish… ' + A.prog + '%. Grades fill in as it goes, and it carries on if you open another page.</p>';
   var table = '';
   if (R) {
     table = '<table class="atable"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody>' +
@@ -885,8 +938,9 @@ function renderAnalysis() {
     [i, i + 1].forEach(function (k) { if (k < g.moves.length) html += '<button type="button" class="mvb' + (ply === k + 1 ? ' cur' : '') + '" data-ply="' + (k + 1) + '">' + esc(g.moves[k]) + (R && R.grades[k] ? ' ' + gradeBadge(R.grades[k]) : '') + '</button>'; });
     html += ' ';
   }
-  html += '</div>';
-  $id('aPanel').innerHTML = html;
+  html += '</div><div class="row"><button type="button" class="ghost" data-an="delete">Delete this game</button></div>';
+  setPanel($id('aPanel'), html);
+  if (ply > 0) say(num + san + (grade ? ' ' + GRADE_IS[grade] : ''));
 }
 function anaStep(a) {
   if (!A) return;
@@ -905,6 +959,12 @@ function anaBad() { // jump to the next weak move (yours, when we know which sid
 function onAnalysisClick(e) {
   var b = e.target.closest('button');
   if (b && b.dataset.ply) { A.ply = +b.dataset.ply; A.moved = true; renderAnalysis(); return; }
+  if (b && b.dataset.an === 'delete') {
+    if (!confirm('Delete this game from My games? This cannot be undone.')) return;
+    var gone = A.g.id;
+    A.stopped = true; A = null;
+    deleteGame(gone); go('#/play'); return;
+  }
   if (b && b.dataset.an === 'practise') { openMistakes(A.g.id); return; }
   if (b && b.dataset.an) anaStep(b.dataset.an);
 }

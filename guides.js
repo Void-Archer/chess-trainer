@@ -14,17 +14,17 @@ var GUIDES = [
   ],
   setup: { moves: "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 Nbd2", target: { e4: "wP", d3: "wP", c3: "wP", f3: "wN", d2: "wN", c4: "wB", g1: "wK", e1: "wR" } },
   plans: {
-    you: ["Build with d3, O-O, Re1 and Nbd2–f1–g3, then break with d3–d4.", "Tuck the bishop on b3 or a2 so ...Na5 can't trade it off.", "Grab queenside space with a4 and b4 to chase Black's bishop."],
+    you: ["Build with d3, O-O, Re1 and Nbd2–f1–g3, then break with d3–d4.", "Keep your bishop: after a4 it can hide on a2, and from b3 it can answer ...Na5 with Bc2.", "Grab queenside space with a4 and b4 to chase Black's bishop."],
     them: ["Break in the centre with ...d5.", "Trade your strong bishop with ...Na5 or ...Be6.", "Kick your pieces with ...h6 and ...a6."]
   },
   replies: [
     { name: "Giuoco Piano: 3...Bc5", moves: "e4 e5 Nf3 Nc6 Bc4 Bc5", answer: ["c3", "d3", "O-O"], text: "Black copies you. Play c3 to prepare d4. d3 and castling are fine too." },
-    { name: "Two Knights: 3...Nf6", moves: "e4 e5 Nf3 Nc6 Bc4 Nf6", answer: ["d3", "Nc3"], text: "Black attacks e4. Calmly defend it with d3 and keep the same setup. (4.Ng5 is a sharper, different story.)" },
+    { name: "Two Knights: 3...Nf6", moves: "e4 e5 Nf3 Nc6 Bc4 Nf6", answer: ["d3", "Nc3"], text: "Black attacks e4. Calmly defend it with d3 and keep the same setup. Nc3 is playable too, but allows ...Nxe4 and ...d5. (4.Ng5 is a sharper, different story.)" },
     { name: "Hungarian: 3...Be7", moves: "e4 e5 Nf3 Nc6 Bc4 Be7", answer: ["d4", "c3", "d3", "O-O"], text: "Black is passive. Take the centre straight away with d4." }
   ],
   traps: [
-    { kind: "avoid", name: "Blackburne Shilling Gambit", moves: "e4 e5 Nf3 Nc6 Bc4 Nd4", danger: "Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#", safe: ["O-O", "c3", "Nc3", "d3", "Nxd4"], text: "Black just left the e5 pawn hanging. Taking it looks free…", after: "Never grab e5 here: ...Qg5 hits your knight and g2, and it ends in mate. Just castle, or play c3 or Nxd4." },
-    { kind: "spring", name: "Légal's Mate", moves: "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", line: "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#", text: "Black's bishop pins your knight to your queen… or does it? Find the knockout.", after: "Nxe5! gives up the queen, but Bxf7+ and Nd5 is checkmate. A pin against the queen is not a real pin." }
+    { kind: "avoid", name: "Blackburne Shilling Gambit", moves: "e4 e5 Nf3 Nc6 Bc4 Nd4", danger: "Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#", safe: ["O-O", "c3", "Nc3", "d3", "Nxd4"], text: "Black just left the e5 pawn hanging. Taking it looks free…", after: "Don't grab e5 here: ...Qg5 hits your knight and g2, and the natural Nxf7 ends in mate. Just castle, or play c3 or Nxd4." },
+    { kind: "spring", name: "Légal's Mate", moves: "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", line: "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#", text: "Black's bishop pins your knight to your queen… or does it? Find the knockout.", after: "Nxe5! gives up the queen, but Bxf7+ and Nd5 is checkmate. A pin against the queen is not absolute: the knight may legally move. Do it only when you get mate or more back." }
   ],
   quiz: [
     { step: 0, type: "choice", moves: "e4 e5 Nf3 Nc6 Bc4", q: "Why is the bishop on c4?", options: ["It aims at f7, which only Black's king defends", "It protects the e4 pawn", "It prepares queenside castling"], answer: 0, why: "f7 is the weak spot. Many Italian tactics hit it." },
@@ -41,7 +41,7 @@ var GUIDES = [
     { moves: "e4 e5 Nf3 Nc6 Bb5", title: "Attack the defender", text: "Bb5 hits that knight. It isn't an immediate threat, but the pressure on e5 lasts all game.", arrows: [["b5", "c6", "g"], ["c6", "e5", "b"]] },
     { moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3", title: "The bishop finds its diagonal", text: "Black chases the bishop, but from b3 it aims at f7 and d5, just like in the Italian.", arrows: [["b3", "f7", "g"]] },
     { moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3", title: "c3, h3, then d4", text: "c3 prepares d4. h3 stops ...Bg4 pinning your knight. Then d4 gives you a big centre.", arrows: [["d2", "d4", "g"]], marks: ["g4"] },
-    { moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2", title: "Keep the bishop", text: "If Black hunts the bishop with ...Na5, step back to c2. From there it aims at Black's king, and your knight goes b1–d2–f1–g3.", arrows: [["c2", "h7", "g"], ["b1", "d2", "b"]] }
+    { moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2", title: "Keep the bishop", text: "If Black hunts the bishop with ...Na5, step back to c2. From there it supports e4 and will aim at Black's king if the e-pawn moves, and your knight goes b1–d2–f1–g3.", arrows: [["c2", "e4", "g"], ["b1", "d2", "b"]] }
   ],
   setup: { moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3", target: { e4: "wP", c3: "wP", h3: "wP", f3: "wN", b3: "wB", e1: "wR", g1: "wK" } },
   plans: {
@@ -59,7 +59,7 @@ var GUIDES = [
   quiz: [
     { step: 0, type: "choice", moves: "e4 e5 Nf3 Nc6 Bb5", q: "What does Bb5 really attack?", options: ["The knight that defends e5", "Black's queen", "The pawn on d7"], answer: 0, why: "The whole Ruy is about pressure on e5 through its defender." },
     { step: 1, type: "choice", moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O", q: "Why play h3 here?", options: ["To stop ...Bg4 pinning your knight", "To start a pawn storm", "To make room for your king on h2"], answer: 0, why: "Without the pin, your knight can support d4." },
-    { step: 2, type: "square", moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5", q: "Black's knight attacks your bishop. Tap where the bishop should go.", answer: ["c2"], why: "On c2 it is safe and points at Black's king." }
+    { step: 2, type: "square", moves: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5", q: "Black's knight attacks your bishop. Tap where the bishop should go.", answer: ["c2"], why: "On c2 it is safe and supports e4." }
   ]
 },
 {
@@ -87,7 +87,7 @@ var GUIDES = [
   quiz: [
     { step: 0, type: "choice", moves: "e4 e5 Nc3", q: "Why does the knight go to c3 instead of f3?", options: ["So the f-pawn can push to f4", "To defend d4", "To prepare queenside castling"], answer: 0, why: "With the knight off f3, f2–f4 is the Vienna's big idea." },
     { step: 2, type: "move", moves: "e4 e5 Nc3 Nf6", q: "Black played the natural 2...Nf6. Play the Vienna's signature move.", answer: ["f4"], why: "The Vienna Gambit: f4 hits e5 and opens the f-file." },
-    { step: 3, type: "square", moves: "e4 e5 Nc3 Nc6 Bc4 Nf6 d3 Bc5 f4 d6 Nf3", q: "Which pawn is the weakest point in Black's camp? Tap it.", answer: ["f7"], why: "Your c4 bishop and the f-file both aim at f7." }
+    { step: 3, type: "square", moves: "e4 e5 Nc3 Nc6 Bc4 Nf6 d3 Bc5 f4 d6 Nf3", q: "Which pawn is the weakest point in Black's camp? Tap it.", answer: ["f7"], why: "Your c4 bishop already aims at f7, and the f-file will too once it opens." }
   ]
 },
 {
@@ -106,11 +106,11 @@ var GUIDES = [
   },
   replies: [
     { name: "2...Nf6", moves: "d4 d5 Bf4 Nf6", answer: ["e3", "Nf3"], text: "Keep going: e3, then Nf3, c3, Bd3 and Nbd2." },
-    { name: "2...c5", moves: "d4 d5 Bf4 c5", answer: ["e3", "c3"], text: "e3 keeps d4 protected. If ...Qb6 comes, guard b2 with Qb3 or Qc1." },
+    { name: "2...c5", moves: "d4 d5 Bf4 c5", answer: ["e3", "c3"], text: "e3 keeps d4 protected. If ...Qb6 comes, guard b2 with Qc1, or with Qb3 once c3 is played." },
     { name: "2...Bf5", moves: "d4 d5 Bf4 Bf5", answer: ["e3", "c4", "Nf3"], text: "Black copies you. Play e3 and develop; c4 to pressure d5 is a good option." }
   ],
   traps: [
-    { kind: "avoid", name: "The b2 pawn", moves: "d4 d5 Bf4 c5 e3 Nc6 c3 Qb6", danger: "Nf3 Qxb2", safe: ["Qb3", "Qc2", "Qc1", "b3"], text: "Black's queen is eyeing your b2 pawn…", after: "Ignore it and b2 just falls. Qb3 guards it and offers a queen trade, and Qc1 or Qc2 also holds." }
+    { kind: "avoid", name: "The b2 pawn", moves: "d4 d5 Bf4 c5 e3 Nc6 c3 Qb6", danger: "Nf3 Qxb2", safe: ["Qb3", "Qc2", "Qc1", "b3"], text: "Black's queen is eyeing your b2 pawn…", after: "Ignore it and b2 just falls. Qb3 guards it and offers a queen trade, and Qc1 also holds. Qc2 does too, but after ...Bf5 don't take the bishop: ...Qxb2 follows." }
   ],
   quiz: [
     { step: 0, type: "choice", moves: "d4 d5 Bf4", q: "Why does the bishop come out before e3?", options: ["After e3 it would be stuck behind the pawn", "To attack Black's queen", "To prepare castling queenside"], answer: 0, why: "Bishop first, then e3: it stays outside the pawn chain." },
@@ -138,7 +138,7 @@ var GUIDES = [
     { name: "Slav: 2...c6", moves: "d4 d5 c4 c6", answer: ["Nf3", "Nc3", "e3"], text: "Black keeps d5 solid. Develop with Nf3 and Nc3." }
   ],
   traps: [
-    { kind: "avoid", name: "The Elephant Trap", moves: "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5", danger: "Nxd5 Nxd5 Bxd8 Bb4+ Qd2 Bxd2+ Kxd2 Kxd8", safe: ["e3", "Nf3", "Qc2"], text: "The d5 pawn looks pinned and free to take…", after: "It's a trap: after Nxd5?? Nxd5! Bxd8 Bb4+, Black wins back the queen and comes out a piece for a pawn ahead. Play e3 instead." },
+    { kind: "avoid", name: "The Elephant Trap", moves: "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5", danger: "Nxd5 Nxd5 Bxd8 Bb4+ Qd2 Bxd2+ Kxd2 Kxd8", safe: ["e3", "Nf3", "Qc2"], text: "Black's f6 knight looks pinned, so the d5 pawn looks free to take…", after: "It's a trap: after Nxd5?? Nxd5! Bxd8 Bb4+, Black wins back the queen and comes out a piece for a pawn ahead. Play e3 instead." },
     { kind: "spring", name: "The hanging rook on a8", moves: "d4 d5 c4 dxc4 e3 b5 a4 c6 axb5 cxb5", line: "Qf3", text: "Black clung to the extra pawn. Find the move that wins material.", after: "Qf3 hits the rook on a8 down the long diagonal. Black's best block is ...Nc6, but Qxc6+ wins that knight." }
   ],
   quiz: [
@@ -209,7 +209,7 @@ var GUIDES = [
     { moves: "e4 e6 d4 d5 e5", title: "The chains lock", text: "After e5 the pawns lock. White's chain points at your kingside; yours points at White's queenside, so that's where you play.", marks: ["d4", "e5", "d5", "e6"] },
     { moves: "e4 e6 d4 d5 e5 c5", title: "Hit the base", text: "Attack a pawn chain at its base. ...c5 hits d4, the pawn holding up e5.", arrows: [["c5", "d4", "g"]] },
     { moves: "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6", title: "Pile up on d4", text: "Knight and pawn hit d4, and the queen eyes b2 (and d4 once the c-pawns swap). Later ...Nh6–f5 adds another attacker.", arrows: [["c6", "d4", "g"], ["c5", "d4", "g"], ["b6", "b2", "g"]] },
-    { moves: "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6", title: "The problem bishop", text: "Your c8 bishop is stuck behind e6. Plan to bring it out via d7, or trade it with ...b6 and ...Ba6.", arrows: [["c8", "d7", "b"]], marks: ["c8"] }
+    { moves: "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6", title: "The problem bishop", text: "Your c8 bishop is stuck behind e6. Plan to bring it out via d7. When your queen is not on b6, you can also trade it with ...b6 and ...Ba6.", arrows: [["c8", "d7", "b"]], marks: ["c8"] }
   ],
   setup: { moves: "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 Be2 cxd4 cxd4 Nh6", target: { e6: "bP", d5: "bP", c6: "bN", b6: "bQ", h6: "bN" } },
   plans: {
@@ -282,7 +282,7 @@ var GUIDES = [
   traps: [],
   quiz: [
     { step: 0, type: "square", moves: "e4 d5 exd5 Qxd5 Nc3", q: "Your queen is attacked. Tap the main square for it.", answer: ["a5"], why: "...Qa5 is safe and keeps an eye on c3 and the a5–e1 diagonal." },
-    { step: 1, type: "choice", moves: "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6", q: "What is ...c6 for?", options: ["A retreat square for the queen and support for ...d5 or ...b5", "To attack d4 right now", "To prepare ...c5 next move"], answer: 0, why: "The queen can step back to c7 when it's chased." },
+    { step: 1, type: "choice", moves: "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6", q: "What is ...c6 for?", options: ["A retreat square for the queen and firm control of d5", "To attack d4 right now", "To prepare ...c5 next move"], answer: 0, why: "The queen can step back to c7 when it's chased." },
     { step: 3, type: "move", moves: "e4 d5 exd5 Qxd5 Nf3", q: "White played 3.Nf3. Pin that knight.", answer: ["Bg4"], why: "...Bg4 develops with a pin." }
   ]
 },

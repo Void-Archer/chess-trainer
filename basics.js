@@ -84,7 +84,7 @@ var BASICS = [
   { id: 'opening', title: 'How to start a game', sub: 'Centre, develop, castle.', tasks: [
     { type: 'move', goal: 'Take the centre with a pawn.', tip: 'Pawns in the middle give your pieces room.', moves: '', answer: ['e4', 'd4'], hint: 'Push the e-pawn or the d-pawn two squares.' },
     { type: 'move', goal: 'Bring a knight toward the centre.', moves: 'e4 e5', answer: ['Nf3', 'Nc3'] },
-    { type: 'move', goal: 'Develop your bishop.', moves: 'e4 e5 Nf3 Nc6', answer: ['Bc4', 'Bb5'] },
+    { type: 'move', goal: 'Develop your bishop.', moves: 'e4 e5 Nf3 Nc6', answer: ['Bc4', 'Bb5', 'Be2'] },
     { type: 'move', goal: 'Castle to keep your king safe.', moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5', answer: ['O-O'] },
     { type: 'choice', goal: 'Bring the queen out early?', moves: 'e4 e5', options: ['Good idea', 'Usually not'], correct: 1, explain: 'An early queen gets chased by smaller pieces, and you lose time.' }
   ] }
@@ -217,7 +217,7 @@ function bLoadTask() {
   B.last = t.pre ? uciPlay(B.chess, t.pre) : null;
   B.orient = t.type === 'move' && B.chess.turn() === 'b' ? 'black' : 'white';
   B.lp = 0; B.wait = false;
-  B.sel = null; B.dots = []; B.wrongSq = []; B.hint = []; B.solved = false; B.fails = 0; B.status = ''; B.cls = '';
+  B.sel = null; B.dots = []; B.wrongSq = []; B.hint = []; B.solved = false; B.fails = 0; B.hinted = false; B.status = ''; B.cls = '';
   B.opts = t.type === 'choice' ? shuffleIdx(t.options.length) : null; // a fixed order lets you pass by pattern
   B.left = t.stars ? t.stars.slice() : []; B.pieceSq = t.piece || null; B.moves = 0; B.picked = null; B.wrong = [];
   renderBasics();
@@ -231,11 +231,12 @@ function bMiss(msg) {
   if (B.fails >= 2) bShowHint();
 }
 function bShowHint() {
-  var t = bTask();
-  if (t.type === 'move' && t.line) { B.hint = [t.line[B.lp].slice(0, 2)]; B.status += ' Hint: move the highlighted piece.'; }
+  var t = bTask(), more = B.hinted || B.fails >= 3; // second hint: also show where it goes, so nobody gets stuck
+  B.hinted = true;
+  if (t.type === 'move' && t.line) { var u = t.line[B.lp]; B.hint = more ? [u.slice(0, 2), u.slice(2, 4)] : [u.slice(0, 2)]; B.status += more ? ' Hint: move the highlighted piece to ' + u.slice(2, 4) + '.' : ' Hint: move the highlighted piece.'; }
   else if (t.type === 'move') {
-    var m = B.chess.move(t.answer[0]); if (m) { B.chess.undo(); B.hint = [m.from]; }
-    B.status += ' Hint: ' + (t.hint || 'try the highlighted piece.');
+    var m = B.chess.move(t.answer[0]); if (m) { B.chess.undo(); B.hint = more ? [m.from, m.to] : [m.from]; }
+    B.status += ' Hint: ' + (more && m ? 'play ' + m.san + '.' : t.hint || 'try the highlighted piece.');
   } else if (t.type === 'stars') { B.hint = [B.pieceSq]; B.status += ' Hint: tap your piece to see every square it can reach.'; }
   else if (t.type === 'tap') { B.hint = []; B.status += ' Hint: find column ' + t.square[0] + ' along the bottom, then row ' + t.square[1] + ' up the side.'; }
 }
@@ -291,7 +292,7 @@ function basicsLine(m, from, to) {
     renderBasics();
     return;
   }
-  B.lp++; B.last = m; B.wrongSq = []; B.hint = [];
+  B.lp++; B.last = m; B.wrongSq = []; B.hint = []; B.hinted = false; B.fails = 0;
   $id('bBoard').anim = m;
   sfxMove(m.san);
   if (B.lp >= t.line.length || c.in_checkmate()) {
@@ -358,14 +359,15 @@ function renderBasics() {
       var cls = B.picked === i ? ' right' : B.wrong.indexOf(i) >= 0 ? ' wrongo' : '';
       return '<button type="button" class="opt' + cls + '" data-b="opt" data-i="' + i + '"' + (B.solved ? ' disabled' : '') + '>' + esc(o) + '</button>';
     }).join('') + '</div>';
-    if (B.status) html += '<div class="gstat ' + B.cls + '" role="status">' + esc(B.status) + '</div>';
+    if (B.status) html += '<div class="gstat ' + B.cls + '">' + esc(B.status) + '</div>';
     if (B.solved && t.explain) html += '<p class="lead good">' + esc(t.explain) + '</p>';
     html += '<div class="gfoot">' +
       (t.type === 'stars' && !B.solved && B.moves ? '<button type="button" class="ghost" data-b="retry">↺ Start over</button>' : '') +
       (!B.solved && t.type !== 'choice' ? '<button type="button" data-b="hint">Hint</button>' : '') +
       '<button type="button" class="primary" data-b="next"' + (B.solved ? '' : ' disabled') + '>' + (B.ti + 1 < L.tasks.length ? 'Next ▶' : 'Finish') + '</button></div>';
   }
-  $id('bPanel').innerHTML = html;
+  setPanel($id('bPanel'), html);
+  say(B.over ? L.title + ': done!' : B.status || t.goal);
 }
 function onBasicsClick(e) {
   var b = e.target.closest('button');

@@ -12,8 +12,14 @@ function onRpc(name, args) {
   return sb.rpc(name, args || {}).then(function (r) { if (r.error) throw new Error(r.error.message); return r.data; });
 }
 function tcText(m, i) { return m + '+' + i; }
-function onFail(e) { ON.msg = (e && e.message) || 'Something went wrong. Check your connection.'; ON.msgCls = 'bad'; onRefresh(); }
-function onRefresh() { if (currentTab === 'play' && playView === 'people') renderPeople(); if (currentTab === 'play' && playView === 'menu') renderPlay('menu'); }
+function onFail(e) { ON.msg = netMsg(e); ON.msgCls = 'bad'; onRefresh(); }
+function onIncoming() { return ON.challenges.filter(function (c) { return c.to_id === ON.uid && Date.now() - Date.parse(c.created_at) < 6e5; }); }
+function onRefresh() {
+  var n = onIncoming().length;
+  $id('tab-play').innerHTML = 'Play' + (n ? ' <span class="badge" aria-label="' + n + ' waiting">' + n + '</span>' : '');
+  if (currentTab === 'hub') renderHub();
+  if (currentTab === 'play' && playView === 'people') renderPeople(); if (currentTab === 'play' && playView === 'menu') renderPlay('menu');
+}
 
 // called (deferred) on every sign-in change
 function onlineAuth() {
@@ -151,9 +157,9 @@ function drawPeople() {
         (sent ? '<span class="muted">Waiting for answer…</span><button type="button" data-pl="pp-cancelc" data-id="' + sent.id + '">Cancel</button>'
           : '<button type="button" class="primary" data-pl="pp-form" data-id="' + f.id + '">Challenge</button>') +
         '<button type="button" class="ghost" data-pl="pp-unfriend" data-id="' + f.id + '" aria-label="Remove ' + esc(f.username) + ' from friends">✕</button></span></div>';
-      if (ON.form && ON.form.to === f.id && !sent) row += '<div class="ppform"><div class="seg" role="radiogroup" aria-label="Time control">' + ON_TCS.map(function (t) {
+      if (ON.form && ON.form.to === f.id && !sent) row += '<div class="ppform"><div class="seg" role="group" aria-label="Time control">' + ON_TCS.map(function (t) {
           var k = t[0] + ',' + t[1]; return '<button type="button" data-pl="pp-ftc" data-tc="' + k + '" aria-pressed="' + (ON.form.tc === k) + '">' + tcText(t[0], t[1]) + '</button>'; }).join('') + '</div>' +
-        '<div class="seg" role="radiogroup" aria-label="Your colour">' + ['white', 'random', 'black'].map(function (x) {
+        '<div class="seg" role="group" aria-label="Your colour">' + ['white', 'random', 'black'].map(function (x) {
           return '<button type="button" data-pl="pp-fcol" data-col="' + x + '" aria-pressed="' + (ON.form.colour === x) + '">' + (x === 'random' ? 'Random' : 'I play ' + x[0].toUpperCase() + x.slice(1)) + '</button>'; }).join('') + '</div>' +
         '<div class="row"><button type="button" class="primary" data-pl="pp-send">Send challenge</button><button type="button" class="ghost" data-pl="pp-formx">Cancel</button></div></div>';
       return row;
@@ -243,7 +249,7 @@ function onOpenGame(gid, row) {
   botAway();
   if (ON.gameChan) { sb.removeChannel(ON.gameChan); ON.gameChan = null; }
   if (P && P.clockTimer) clearInterval(P.clockTimer);
-  P = { live: 'online', gameId: gid, chess: new Chess(), side: 'w', over: false, busy: false, sel: null, dots: [], wrongSq: [], flip: false, view: null, msg: 'Connecting…', id: 'on-' + gid, white: 'White', black: 'Black', clock: null };
+  P = { live: 'online', gameId: gid, chess: new Chess(), side: 'w', over: false, busy: true, /* no moves before the real position is here */ sel: null, dots: [], wrongSq: [], flip: false, view: null, msg: 'Connecting…', id: 'on-' + gid, white: 'White', black: 'Black', clock: null };
   ensurePBoard();
   go('#/game');
   var me = P;
@@ -280,8 +286,10 @@ function onApplyRow(g, live) {
     if (g.status === 'active') onRpc('finish_game', { p_game: g.id, p_result: null, p_reason: 'invalid' }).catch(function () {});
     onGameOver('invalid'); return;
   }
-  var prevLen = P.chess.history().length;
-  P.chess = c;
+  P.busy = false;
+  var prevLen = P.chess.history().length, sending = P.sending && g.status === 'active' && g.moves.length === P.sending - 1; // my move is on its way: keep showing it
+  if (g.moves.length >= P.sending) P.sending = 0;
+  if (sending) c = P.chess; else P.chess = c;
   if (g.moves.length > prevLen && last) { $id('pBoard').anim = g.moves.length === prevLen + 1 ? last : null; if (last.color !== P.side) sfxMove(last.san); }
   if (live && g.moves.length > prevLen) ON.offset = Date.now() - Date.parse(g.turn_started_at); // device clock vs server clock, from a fresh update
   P.drawOffered = !!g.draw_offer_by && g.draw_offer_by !== ON.uid;
@@ -291,7 +299,7 @@ function onApplyRow(g, live) {
   if (g.moves.length < 2) P.msg = c.turn() === P.side ? 'Make your first move: you have 30 seconds.' : 'Waiting for your opponent\'s first move.';
   else if (g.draw_offer_by === ON.uid && !P.msg) P.msg = 'Draw offered. Waiting for an answer.';
   onPresenceNote();
-  onReportEnd();
+  if (!sending) onReportEnd();
   onClockRun();
   renderGame();
 }
@@ -302,7 +310,11 @@ function onReportEnd() {
   var res = c.in_checkmate() ? (P.side === 'w' ? '1-0' : '0-1') : '1/2-1/2';
   var why = c.in_checkmate() ? 'checkmate' : c.in_stalemate() ? 'stalemate' : c.in_threefold_repetition() ? 'repetition' : c.insufficient_material() ? 'insufficient' : 'fifty';
   var me = P;
-  onRpc('finish_game', { p_game: P.gameId, p_result: res, p_reason: why }).catch(function (e) { if (P === me) { P.msg = e.message; renderGame(); } });
+  onRpc('finish_game', { p_game: P.gameId, p_result: res, p_reason: why }).catch(function (e) {
+    if (P !== me || P.over) return;
+    P.msg = netMsg(e); renderGame();
+    setTimeout(function () { if (P === me) onReportEnd(); }, 3000); // the other player can't report it, and their clock is running
+  });
 }
 // shortcut: clock shown from the server's numbers plus a device-clock offset measured on the last live move (0 after a reload); the server's clock is what counts. Upgrade: seed the offset from the response Date header.
 function onClockRun() {
@@ -334,7 +346,10 @@ function onGameOver(reason, result) {
   ON.active = ON.active.filter(function (x) { return x.id !== P.gameId; });
   if (P.over) return;
   if (reason === 'aborted' || reason === 'invalid' || !result) {
-    P.over = true; P.result = '*'; P.msg = reason === 'invalid' ? 'Your opponent\'s move was invalid. The game was stopped and counts for no one.' : 'Game aborted: nobody loses.';
+    var tc = new Chess(), legal = P.row && P.row.moves.every(function (s) { return tc.move(s); });
+    P.over = true; P.result = '*';
+    P.msg = reason !== 'invalid' ? 'Game aborted: nobody loses.' : legal ? 'Your opponent\'s page stopped the game. It counts for no one.' : 'Your opponent\'s move was invalid. The game was stopped and counts for no one.';
+    if (reason === 'invalid' && P.chess.history().length > 1) keepGame('*');
     renderGame(); return;
   }
   var won = (result === '1-0') === (P.side === 'w');
@@ -343,9 +358,10 @@ function onGameOver(reason, result) {
 }
 function onSendMove(m) {
   var me = P, ply = P.chess.history().length;
-  P.msg = ''; P.msgCls = '';
+  P.sending = ply;
   onRpc('make_move', { p_game: P.gameId, p_san: m.san, p_ply: ply }).then(function () { if (P === me) onReportEnd(); }, function (e) {
     if (P !== me) return;
+    P.sending = 0;
     onApplyRow(P.row, false); // take the move back: the server never got it
     P.msg = e.message === 'Out of sync.' ? 'Reconnecting…' : 'Move not sent: ' + e.message + ' Play it again.'; P.msgCls = 'bad';
     renderGame();

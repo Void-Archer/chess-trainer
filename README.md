@@ -4,7 +4,7 @@
 
 A chess opening trainer in a web page, built to teach openings through **ideas, not memorised move lists**. You learn what each side wants, where your pieces belong and which traps to know, so you can find good moves yourself when your opponent leaves the book.
 
-**Learn** (its own tab, so it never gets in the way of opening training) is a path of 7 courses and 56 lessons, from the rules to about 1300: 1. Chess basics (~400), 2. Keep your pieces safe (~600), 3. Checkmate patterns (~800), 4. Tactics (~1000), 5. Opening principles (~1100), 6. Endgames (~1200), 7. Think like a 1300 player (~1300). On the first visit, Home asks whether you know the rules; "Teach me chess" opens Learn. After the basics, most lessons are a concept question, then real positions from the Lichess puzzle database (CC0, in `learnpos.js`) where the opponent's move plays first and you find the rest, then **Practice** opens 40 more puzzles on the same theme (`puzzles/learn.json`). Each course also links to the matching puzzle level. Courses are in `learn.js`, the lesson player in `basics.js`, and every lesson is checked by the chess rules when the app starts.
+**Learn** (its own tab, so it never gets in the way of opening training) is a path of 7 courses and 61 lessons, from the rules to about 1300: 1. Chess basics (~400), 2. Keep your pieces safe (~600), 3. Checkmate patterns (~800), 4. Tactics (~1000), 5. Opening principles (~1100), 6. Endgames (~1200), 7. Think like a 1300 player (~1300). On the first visit, Home asks whether you know the rules; "Teach me chess" opens Learn. After the basics, most lessons are a concept question, then real positions from the Lichess puzzle database (CC0, in `learnpos.js`) where the opponent's move plays first and you find the rest, then **Practice** opens up to 40 more puzzles on the same theme (`puzzles/learn.json`). Each course also links to the matching puzzle level. Courses are in `learn.js`, the lesson player in `basics.js`, and every lesson is checked by the chess rules when the app starts.
 
 **Chess basics** is 14 short hands-on lessons: the board, each piece (collect stars by moving it), capturing and piece values, check, checkmate, castling, en passant, draws, and how to start a game. Every task is something you do on the board; a wrong move buzzes and goes back, and after two misses a hint shows. Each lesson gives 1 to 3 stars (3 for no mistakes; in star tasks, each move more than needed counts as a mistake), counts toward your day streak and syncs with your account. The last lesson ends with your first game against the level 1 bot. Lessons live in `basics.js`; every position is checked by the chess rules when the app starts.
 
@@ -26,7 +26,7 @@ Every step has **Hint** (first the piece, then an arrow) and **Show me**. Short 
 
 **Repertoire** has the full move-by-move tools for going deeper: the Lichess library of about 3,800 named lines, Lines (step through any line), Practice, Drill, Puzzles and PGN import/export. These are described below.
 
-Course content (lines, plans, traps) lives in `guides.js`; the lesson code is in `lessons.js`. Every move in the courses is checked by the chess rules when the app starts, and any problem is reported in the browser console. The engine is Stockfish 10 (GPL), loaded at runtime from jsDelivr and run in the page; without internet, Play it only checks that you don't hang pieces. Piece images: the cburnett set from the Lichess project, by Colin M.L. Burnett (CC BY-SA 3.0), loaded from jsDelivr. Without internet the app falls back to plain piece symbols.
+Course content (lines, plans, traps) lives in `guides.js`; the lesson code is in `lessons.js`. Every move in the courses and lessons is checked by the chess rules when the app runs on your own computer (localhost), and any problem is reported in the browser console. The engine is Stockfish 10 (GPL), loaded at runtime from jsDelivr and run in the page; without internet, Play it only checks that you don't hang pieces. Piece images: the cburnett set from the Lichess project, by Colin M.L. Burnett (CC BY-SA 3.0), loaded from jsDelivr. Without internet the app falls back to plain piece symbols.
 
 **Home** always shows one next step: finish a game, see where your last game turned, retry your mistakes, review ideas, or carry on with a lesson, course or puzzles.
 
@@ -59,12 +59,12 @@ Keep everything in this folder together, including the `puzzles` folder. (Puzzle
 
 ## 3. Put it on your iPhone
 
-1. Upload `index.html`, `guides.js` and `lessons.js` to a GitHub repository (or drag the whole folder onto Netlify).
+1. Drag the **whole folder** onto Netlify, or upload all of it to a GitHub repository. Leaving any file out breaks the app.
 2. Turn on GitHub Pages: in the repository go to **Settings → Pages**, and deploy from the **main** branch.
 3. Open the page URL (it looks like `https://your-name.github.io/your-repository/`) in **Safari**.
 4. Tap **Share → Add to Home Screen**.
 
-Open it once from the Home Screen while you have internet, so it can download the opening library.
+Open it once from the Home Screen while you have internet. After that it also opens without internet: lessons, courses, the library and the puzzle levels you have opened before all work, and so does the engine if you have used it once. Signing in, playing people and Lichess always need internet.
 
 ## 4. Using it
 
@@ -82,9 +82,9 @@ Open it once from the Home Screen while you have internet, so it can download th
 
 ## 5. How progress works
 
-**Lines (Practice):** Every line has a level, called a box, from 0 to 8. When you drill a line with no mistakes, it moves up one box and comes back after 1, 3, 7, 14, 30, 60, 120 or 240 days (box 1 to box 8). Gaps of a week or more vary by about 10% so lines learned together don't all return on one day. A mistake moves the line back one box (never below box 1 once it has reached it) and makes it due tomorrow. Only your first run of a line in a Drill session counts for this; the extra runs until you get it clean are practice.
+**Lines (Practice):** Every line has a level, called a box, from 0 to 8. When you practise a line with no mistakes, it moves up one box and comes back after 1, 3, 7, 14, 30, 60, 120 or 240 days (box 1 to box 8). Gaps of a week or more vary by about 10% so lines learned together don't all return on one day. A mistake moves the line back one box (never below box 1 once it has reached it) and makes it due tomorrow. Only your first run of a line in a Practice session counts for this; the extra runs until you get it clean are practice. Practising a line before it is due does not move it further away.
 
-Drill gives you due reviews first (most overdue first), then new lines, shorter ones first so a line comes before its branches. Openings are mixed together. **Daily limits** (under **Account**) cap how many lines you get a day: 30 lines and 5 new ones unless you change them. When you reach the limit, **Keep going anyway** carries on. If a line branches off a line you have already learned, the shared moves are played for you and you start where it branches. **Reset progress** in the Library sets every line back to the start, on every device you are signed in on. It keeps your imported repertoires and favourites.
+Practice gives you due reviews first (most overdue first), then new lines, shorter ones first so a line comes before its branches. Openings are mixed together. **Daily limits** (under **Account**) cap how many lines you get a day: 30 lines and 5 new ones unless you change them. When you reach the limit, **Keep going anyway** carries on. If a line branches off a line you have already learned, the shared moves are played for you and you start where it branches. **Reset progress** in the Library sets every line back to the start, on every device you are signed in on. It keeps your Study ticks, imported repertoires and favourites.
 
 **Moves (memory %, Drill, Puzzles):** every position where you must find a move has its own memory card, shared by all lines that reach that position. Cards use FSRS-4.5 spaced repetition with its standard weights. A move played right first time counts as good, a move found after a hint counts as hard, and a wrong move or a shown answer counts as forgotten. The card then comes back when your chance of remembering it should have fallen to about 90%; a forgotten move comes back in 10 minutes. Practice, Drill and Puzzles all update the same cards. An opening's **% memorised** is the share of its positions you should still remember right now (a recall chance of 85% or more), so it slowly falls if you stop training.
 
@@ -94,7 +94,7 @@ Without an account, progress lives only in this browser on this device. Clearing
 
 With an account, progress is also saved to the app's Supabase database and synced to every device where you sign in. It syncs when you sign in, a second or two after each change, and when you come back to the tab. Only your email, your password (stored hashed by Supabase) and your progress are stored. Each person can read and change only their own progress. If someone else signs in on the same device, they get their own progress; yours comes back when you sign in again.
 
-The app also sends the board position (never anything about you) to Lichess for engine evaluations and follow-up moves, and downloads the opening library, chess rules and the Supabase sign-in code from GitHub and jsDelivr.
+The app also sends the board position (never anything about you) to Lichess for engine evaluations and follow-up moves, and downloads the engine, piece images and the Supabase sign-in code from jsDelivr. The opening library and the chess rules are part of the app (folders `openings` and `lib`). **Never replace the files in `openings`**: progress is stored by row number, so newer files would move people's progress to other lines.
 
 ## 7. Accounts: one-time setup (for whoever hosts the app)
 
