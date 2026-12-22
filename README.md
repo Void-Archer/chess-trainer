@@ -59,7 +59,7 @@ Keep everything in this folder together, including the `puzzles` folder. (Puzzle
 
 ## 3. Put it on your iPhone
 
-1. Drag the **whole folder** onto Netlify, or upload all of it to a GitHub repository. Leaving any file out breaks the app.
+1. Put the **whole folder** in a public GitHub repository. Leaving any file out breaks the app.
 2. Turn on GitHub Pages: in the repository go to **Settings → Pages**, and deploy from the **main** branch.
 3. Open the page URL (it looks like `https://your-name.github.io/your-repository/`) in **Safari**.
 4. Tap **Share → Add to Home Screen**.
@@ -121,7 +121,7 @@ Accounts are off until the app is connected to a free Supabase project. Do this 
    ```
 
    Row level security is what stops one person reading another's progress. Do not skip it.
-3. Open **Authentication → URL Configuration**. Set **Site URL** to the address where the app is hosted (for example `https://your-site.netlify.app/`), and add the same address under **Redirect URLs**. The confirm-your-email and reset-password links go there.
+3. Open **Authentication → URL Configuration**. Set **Site URL** to the address where the app is hosted (for example `https://your-name.github.io/your-repository/`), and add the same address under **Redirect URLs**. The confirm-your-email and reset-password links go there.
 4. Open **Project Settings → API** and copy the **Project URL** and the **anon / publishable key**. Put them in `index.html` near the top of the script:
 
    ```js
