@@ -247,10 +247,18 @@ function basicsTap(sq) {
   else { B.wrongSq = [sq]; bMiss('That is ' + sq + '. Find ' + t.square + '.'); }
   renderBasics();
 }
+var WRONG_PROMO = 'Right move, but the pawn should become a different piece. Try again.'; // also used by tactics.js
 function basicsAttempt(from, to) {
+  var me = B, at = B.chess.fen();
+  askPromo(B.chess, from, to, function (piece) {
+    if (B !== me || B.solved || B.chess.fen() !== at) return;
+    if (piece) basicsAttemptAs(from, to, piece); else { B.sel = null; B.dots = []; renderBasics(); }
+  });
+}
+function basicsAttemptAs(from, to, piece) {
   var t = bTask(), c = B.chess;
   B.sel = null; B.dots = [];
-  var m = c.move({ from: from, to: to, promotion: 'q' });
+  var m = c.move({ from: from, to: to, promotion: piece });
   if (!m) { renderBasics(); return; }
   if (t.type === 'stars') {
     B.moves++; B.pieceSq = m.to; B.last = m;
@@ -271,7 +279,7 @@ function basicsAttempt(from, to) {
     var stale = c.in_stalemate();
     c.undo();
     B.wrongSq = [from, to];
-    bMiss(stale ? 'Stalemate! Black has no moves but isn\'t in check: a draw.' : 'Not that one. Try again.');
+    bMiss(stale ? 'Stalemate! Black has no moves but isn\'t in check: a draw.' : m.promotion && t.answer.some(function (a) { return a.split('=')[0] === m.san.split('=')[0]; }) ? WRONG_PROMO : 'Not that one. Try again.');
     renderBasics();
     return;
   }
@@ -284,11 +292,10 @@ function basicsAttempt(from, to) {
 // a puzzle task: the player's moves must follow t.line (any mate also counts); the opponent's replies play themselves
 function basicsLine(m, from, to) {
   var t = bTask(), c = B.chess, want = t.line[B.lp];
-  if (from + to === want.slice(0, 4) && m.promotion && want[4] && m.promotion !== want[4]) { c.undo(); m = uciPlay(c, want); }
-  if (from + to !== want.slice(0, 4) && !c.in_checkmate()) {
+  if (from + to + (m.promotion || '') !== want && !c.in_checkmate()) {
     c.undo();
     B.wrongSq = [from, to];
-    bMiss('Not that one. Try again.');
+    bMiss(from + to === want.slice(0, 4) ? WRONG_PROMO : 'Not that one. Try again.');
     renderBasics();
     return;
   }

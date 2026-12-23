@@ -190,23 +190,30 @@ function txRecord(ok) {
   saveData();
 }
 function txAttempt(from, to) {
+  var me = T, at = T.chess.fen();
+  askPromo(T.chess, from, to, function (piece) {
+    if (T !== me || T.done || T.chess.fen() !== at) return;
+    if (piece) txAttemptAs(from, to, piece); else { T.sel = null; T.dots = []; renderTx(); }
+  });
+}
+function txAttemptAs(from, to, piece) {
   var c = T.chess, want = T.sol[T.ply];
   T.sel = null; T.dots = [];
-  var right = from + to === want.slice(0, 4);
-  var m = right ? txMove(c, want) : c.move({ from: from, to: to, promotion: 'q' });
+  var m = c.move({ from: from, to: to, promotion: piece });
   if (!m) { renderTx(); return; }
+  var right = from + to + (m.promotion || '') === want;
   if (!right && !c.in_checkmate()) { // any mate also solves it, as on Lichess
     if (T.p[6]) { txJudge(m); return; } // from your own game: another move may be just as good
     c.undo();
-    txWrong(from, to);
+    txWrong(from, to, from + to === want.slice(0, 4) ? WRONG_PROMO : '');
     return;
   }
   txRight(m);
 }
-function txWrong(from, to) {
+function txWrong(from, to, msg) {
   T.failed = true; T.fails++; T.wrongSq = [from, to];
   sfx('wrong');
-  T.status = 'Not that one. Try again.'; T.cls = 'bad';
+  T.status = msg || 'Not that one. Try again.'; T.cls = 'bad';
   if (T.fails >= 2) txHint();
   renderTx();
 }
