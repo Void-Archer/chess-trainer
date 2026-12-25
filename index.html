@@ -436,7 +436,7 @@
     #aNav { flex-wrap: nowrap; gap: 4px; }
     #aNav button { min-width: 0; padding: 0 12px; }
   }
-  @media (max-width: 480px) { /* all seven tabs fit a phone, Account included */
+  @media (max-width: 480px) { /* all six tabs fit a phone, Account included */
     nav.tabs.main { gap: 2px; padding: 6px 3px; }
     nav.tabs.main button { padding: 0 5px; font-size: .75rem; flex: 1 0 auto; }
     nav.tabs.main button.acct { flex: 0 1 auto; max-width: 20vw; }
@@ -496,6 +496,19 @@
   .pprow .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #666; margin-right: 8px; vertical-align: middle; }
   .pprow .dot.on { background: #58c76b; }
   .ppform { padding: 10px 0 14px; display: grid; gap: 8px; }
+  footer { text-align: center; padding: 18px 10px 26px; font-size: .85rem; }
+  footer a { color: var(--muted); display: inline-block; padding: 12px; }
+  .about li { margin: 6px 0; }
+  .daybar { display: flex; align-items: center; gap: 8px; max-width: 1200px; margin: 0 auto; padding: 4px 10px; border-top: 1px solid #333; }
+  .daybar span { flex: 1; color: var(--muted); font-size: .9rem; }
+  .daybar .primary { max-width: 62vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .daybox ol { margin: 6px 0 14px; padding-left: 22px; line-height: 1.8; }
+  .daybox li.ok { color: var(--muted); }
+  .skills { display: grid; gap: 8px; margin-top: 14px; }
+  .skills > div { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(110px, 1fr); gap: 10px; align-items: center; }
+  .cnote { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; margin: 12px 0; }
+  .cnote h3 { margin: 0 0 4px; }
+  .cnote p { margin: 0 0 8px; }
   .ppform .seg { flex-wrap: wrap; }
   input.field { background: var(--s2); color: #fff; border: 1px solid #555; border-radius: 8px; padding: 0 12px; min-height: 44px; font: inherit; flex: 1; min-width: 160px; }
   .newbie { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 12px; }
@@ -506,22 +519,24 @@
   <div id="storageBanner" class="banner hidden">Progress will not be saved on this device.</div>
   <div id="loadBanner" class="banner hidden" role="alert"></div>
   <nav class="tabs main" aria-label="Main">
-    <button type="button" id="tab-hub" class="brand active"><span class="logo">♞</span><span class="tl">Home</span></button>
+    <button type="button" id="tab-hub" class="brand active"><span class="logo">♞</span><span class="tl">Home</span><span id="hubBadge"></span></button>
     <button type="button" id="tab-school">Learn</button>
-    <button type="button" id="tab-courses">Courses</button>
+    <button type="button" id="tab-rep">Openings</button>
+    <button type="button" id="tab-tactics">Puzzles</button>
     <button type="button" id="tab-play">Play</button>
-    <button type="button" id="tab-review">Review</button>
-    <button type="button" id="tab-rep">Repertoire</button>
     <button type="button" id="tab-account" class="acct" aria-haspopup="dialog">Account</button>
   </nav>
-  <nav class="tabs sub hidden" id="subNav" aria-label="Repertoire">
-    <button type="button" id="tab-home">Overview</button>
+  <nav class="tabs sub hidden" id="subNav" aria-label="Openings">
+    <button type="button" id="tab-courses">Courses</button>
+    <button type="button" id="tab-review">Review</button>
+    <button type="button" id="tab-home">My lines</button>
     <button type="button" id="tab-library">Library</button>
-    <button type="button" id="tab-learn">Lines</button>
-    <button type="button" id="tab-drill">Practice</button>
-    <button type="button" id="tab-quiz">Drill</button>
+    <button type="button" id="tab-learn">Learn a line</button>
+    <button type="button" id="tab-drill">From memory</button>
+    <button type="button" id="tab-quiz">Single moves</button>
     <button type="button" id="tab-puzzles">Line puzzles</button>
   </nav>
+  <div id="dayBar" class="daybar hidden" role="region" aria-label="Today's session"></div>
 </header>
 <dialog id="acctDlg" aria-label="Account and settings"><div id="acctBody"></div></dialog>
 <dialog id="promoDlg" aria-label="Promote your pawn"><h3>Promote your pawn to</h3><div class="promo"></div></dialog>
@@ -648,7 +663,7 @@
           <button type="button" id="learnSkip" class="hidden">Skip to new moves</button>
           <button type="button" id="learnNextLine">Next line ▶</button>
         </div>
-        <div class="row controls"><button type="button" id="learnPractice" class="primary">Practice this line ▶</button><button type="button" id="learnDrillSet" class="hidden">Drill this whole set</button></div>
+        <div class="row controls"><button type="button" id="learnPractice" class="primary">Play it from memory ▶</button><button type="button" id="learnDrillSet" class="hidden">Practise this whole set</button></div>
       </div>
       <aside class="lpanel">
         <h2 id="learnTitle"></h2>
@@ -724,7 +739,34 @@
       </div>
     </div>
   </section>
+  <section id="view-about" class="hidden"><div class="narrow about">
+    <h1 class="ptitle">Privacy and credits</h1>
+    <section class="panel"><h3>What is kept, and where</h3>
+      <ul>
+        <li><b>Without an account</b>, your progress stays in this browser on this device.</li>
+        <li><b>With an account</b>, your email, your password (stored only as a hash) and your progress are kept in this site's database at Supabase, so your devices stay in step. Your progress includes your last 30 games.</li>
+        <li><b>If you play people here</b>, your username, friends, challenges and online games are kept there too. Signed-in players can see your username and whether you are online, and opponents see the games you play with them. Your email is never shown.</li>
+        <li>There are no ads and no tracking, and this site does not sell your data.</li>
+      </ul></section>
+    <section class="panel"><h3>Other services</h3>
+      <p>Like any website, these can see your internet address when your browser contacts them:</p>
+      <ul>
+        <li><b>GitHub Pages</b> hosts this site, and <b>jsDelivr</b> delivers the chess engine, the piece images and the sign-in code.</li>
+        <li><b>Lichess</b> receives board positions, without anything about you, to look up evaluations. If you connect your Lichess account, the key for it stays on this device.</li>
+        <li><b>chess.com</b> receives the username you type when you import games.</li>
+      </ul></section>
+    <section class="panel"><h3>Deleting your data</h3>
+      <p>Signed in: <b>Account → Delete my account</b> removes your account, progress, username, friends and online games from the database, and your progress from this device. Not signed in: clear this site's data in your browser.</p>
+      <p>Questions? Open an issue on <a href="https://github.com/Void-Archer/chess-trainer/issues" target="_blank" rel="noopener">GitHub</a>. Issues are public, so leave out personal details.</p></section>
+    <section class="panel"><h3>Credits</h3>
+      <ul>
+        <li>Piece images: “cburnett” set by Colin M.L. Burnett, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, from the Lichess project.</li>
+        <li>Puzzles and opening names: the <a href="https://database.lichess.org/" target="_blank" rel="noopener">Lichess open database</a> and its opening list (CC0).</li>
+        <li>Engine: <a href="https://stockfishchess.org/" target="_blank" rel="noopener">Stockfish</a> (GPL), in its JavaScript version. Chess rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a>. Accounts: <a href="https://supabase.com/" target="_blank" rel="noopener">Supabase</a>.</li>
+      </ul></section>
+  </div></section>
 </main>
+<footer><a href="#/about">Privacy and credits</a></footer>
 
 <script>
 // a file missing from the upload would otherwise look like a dead page
@@ -736,13 +778,14 @@ window.addEventListener('error', function (e) {
 }, true);
 </script>
 <script src="guides.js?v=f550f36f"></script>
-<script src="lessons.js?v=f27ee169"></script>
-<script src="play.js?v=0af08f25"></script>
+<script src="lessons.js?v=cad65a24"></script>
+<script src="play.js?v=fb546e06"></script>
 <script src="online.js?v=82bf5a1c"></script>
-<script src="basics.js?v=e7f6b552"></script>
+<script src="basics.js?v=9085bcfe"></script>
 <script src="learnpos.js?v=2676fe34"></script>
 <script src="learn.js?v=69215e5e"></script>
-<script src="tactics.js?v=306770b7"></script>
+<script src="tactics.js?v=09be5a1d"></script>
+<script src="coach.js?v=0d814768"></script>
 <script>
 'use strict';
 var FROM_FILE = location.protocol === 'file:'; // opened by double-click: the browser won't read the files next to it, so use the same versions from the web
@@ -921,6 +964,12 @@ function mergeData(a, b) {
     [ta, tb].forEach(function (d) { var L = d.lv || {}; for (var k in L) { var x = L[k], o = lv[k]; if (!x) continue; lv[k] = Object.assign({}, !o || (x.i || 0) > (o.i || 0) ? x : o, { best: Math.max(x.best || 0, (o && o.best) || 0) }); } });
     out.tactics = { level: tn.level, lv: lv, t: tn.t };
   } else out.tactics = ta || tb;
+  if (out.tactics) { var ya = ta && ta.you, yb = tb && tb.you, you = !ya ? yb : !yb ? ya : (ya.t || 0) >= (yb.t || 0) ? ya : yb; if (you) out.tactics.you = you; } // the puzzle rating: newest wins
+  out.skill = {};
+  [a, b].forEach(function (d) { var K = d.skill || {}; for (var k in K) if (K[k] && (!out.skill[k] || (K[k].t || 0) > (out.skill[k].t || 0))) out.skill[k] = K[k]; });
+  var ya2 = a.day, yb2 = b.day; // today's session: the later day; on the same day what is done stays done
+  if (ya2 && yb2 && ya2.d === yb2.d) out.day = Object.assign({}, (ya2.t || 0) >= (yb2.t || 0) ? ya2 : yb2, { done: Object.assign({}, ya2.done, yb2.done), puz: Math.max(ya2.puz || 0, yb2.puz || 0) });
+  else out.day = !ya2 ? yb2 : !yb2 ? ya2 : ya2.d > yb2.d ? ya2 : yb2;
   ['onboard', 'lastGuide'].forEach(function (k) { var x = a[k], y = b[k]; out[k] = !x ? y : !y ? x : ((x.t || 0) >= (y.t || 0) ? x : y); });
   var pa = a.puz || {}, pb = b.puz || {};
   out.puz = { ok: Math.max(pa.ok || 0, pb.ok || 0), bad: Math.max(pa.bad || 0, pb.bad || 0) };
@@ -1178,6 +1227,8 @@ function acctAction(act) {
   else if (act === 'forgot') sb.auth.resetPasswordForEmail(email, { redirectTo: back }).then(function (r) { done(r.error ? r.error.message : 'If that email has an account, a reset link is on its way.', r.error); });
   else if (act === 'signout') sb.auth.signOut().then(function () { done('Signed out. Progress on this device stays with your account; another account starts with its own.'); });
   else if (act === 'sync') pullCloud();
+  else if (act === 'about') { $id('acctDlg').close(); go('#/about'); }
+  else if (act === 'delete') deleteAccount(done);
   else if (act === 'export') {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
@@ -1188,6 +1239,21 @@ function acctAction(act) {
   else if (act === 'import') document.getElementById('acctFile').click();
   else if (act === 'exportpgn') exportRepertoire();
   else if (act === 'close') document.getElementById('acctDlg').close();
+}
+// the server function delete_account is in chess-trainer-notes/multiplayer-update-1.sql
+function deleteAccount(done) {
+  if (!confirm('Delete your account for good? Your progress, username, friends and online games are removed from the server, and your progress from this device. This cannot be undone. To keep a copy, press Cancel and use Download backup first.')) return;
+  if (prompt('To delete the account ' + sbUser.email + ', type DELETE') !== 'DELETE') { done('Nothing was deleted.'); return; }
+  var uid = sbUser.id;
+  done('Deleting…');
+  clearTimeout(pushTimer); pushTimer = null;
+  Promise.resolve(pushing).then(function () { return sb.rpc('delete_account'); }).then(function (r) {
+    if (r.error) { done(r.error.code === 'PGRST202' ? 'Deleting accounts is not switched on yet. Nothing was deleted.' : 'Nothing was deleted: ' + r.error.message, true); return; }
+    sbUser = null; // no more uploads
+    data = { progress: {} };
+    [DATA_KEY, DATA_KEY + '.' + uid, DATA_KEY + '.bad', OWNER_KEY].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { /* storage off */ } });
+    return sb.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { location.hash = '#/'; location.reload(); });
+  }).catch(function (e) { done(netMsg(e), true); });
 }
 function importBackup(file) {
   var r = new FileReader();
@@ -1233,7 +1299,7 @@ function renderAcct() {
   else if (sbUser && newPw) h += '<p>Choose a new password for <b>' + esc(sbUser.email || '') + '</b>.</p><form onsubmit="return false"><label class="f" for="acctNew">New password (at least 6 characters)</label><input type="password" id="acctNew" autocomplete="new-password" minlength="6" required><div class="row"><button type="submit" class="primary" data-acct="newpw">Save password</button></div></form>';
   else if (sbUser) {
     h += '<p>Signed in as <b>' + esc(sbUser.email || '') + '</b>. Your progress syncs to every device where you sign in.</p><p>' + esc(syncMsg) + '</p>' +
-      '<div class="row"><button type="button" data-acct="sync">Sync now</button><button type="button" data-acct="signout">Sign out</button></div>';
+      '<div class="row"><button type="button" data-acct="sync">Sync now</button><button type="button" data-acct="signout">Sign out</button><button type="button" class="ghost" data-acct="delete">Delete my account</button></div>';
   } else {
     h += '<p>Make a free account to keep your progress safe and use it on your phone and computer.</p>' +
       '<form id="acctForm" onsubmit="return false"><label class="f" for="acctEmail">Email</label><input type="email" id="acctEmail" autocomplete="email" required>' +
@@ -1241,8 +1307,9 @@ function renderAcct() {
       '<div class="row"><button type="submit" class="primary" data-acct="signin">Sign in</button><button type="button" data-acct="signup">Create account</button>' +
       '<button type="button" class="ghost" data-acct="forgot">Forgot password</button></div></form>';
   }
+  h += '<p class="muted-small"><a href="#/about" data-acct="about">Privacy and credits</a></p>';
   h += '<div class="amsg' + (acctBad ? ' bad' : '') + '" role="status">' + esc(acctMsg) + '</div>' +
-    '<h3>Daily limits</h3><p>Practice gives you at most this many lines a day, so reviews never pile up. Today: ' + dd.done + ' done, ' + dd.newDone + ' new.</p>' +
+    '<h3>Daily limits</h3><p>From memory gives you at most this many lines a day, so reviews never pile up. Today: ' + dd.done + ' done, ' + dd.newDone + ' new.</p>' +
     '<div class="row"><label class="check">Lines a day <input type="number" id="setMax" min="1" max="500" value="' + st.maxReviews + '"></label>' +
     '<label class="check">New lines a day <input type="number" id="setNew" min="0" max="100" value="' + st.maxNew + '"></label></div>' +
     '<h3>Sound</h3><label class="check"><input type="checkbox" id="setSound"' + (st.sound ? ' checked' : '') + '> Sound effects for moves and buttons</label>' +
@@ -1707,8 +1774,11 @@ function netMsg(e) { return e instanceof TypeError || !e || !e.message ? 'Could 
 function goInstead(hash) { location.replace(hash); } // for a page that doesn't exist: Back must not lead to it again
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 function famHash(name) { return '#/opening/' + encodeURIComponent(name); }
+var gStart = null; // the course step a link asked for
 function route() {
-  var h = location.hash.replace(/^#\/?/, '');
+  var h = location.hash.replace(/^#\/?/, ''), gs = /^guide\/([\w-]+)\/([0-4])$/.exec(h);
+  gStart = null;
+  if (gs) { h = 'guide/' + gs[1]; if (Chess) { gStart = +gs[2]; history.replaceState(null, '', '#/' + h); } } // a link to one step; coming back later carries on where you were
   if (h.indexOf('opening/') === 0) {
     try { openFam = decodeURIComponent(h.slice(8)); } catch (e) { openFam = null; }
     lastLibHash = location.hash; showTab('library');
@@ -1722,6 +1792,7 @@ function route() {
   else if (h === 'game') showTab('game');
   else if (h.indexOf('analysis/') === 0) { var aid = h.slice(9); try { aid = decodeURIComponent(aid); } catch (e) {} showTab('analysis', aid); }
   else if (h === 'review') showTab('review');
+  else if (h === 'about') showTab('about');
   else if (h === 'repertoire') showTab('home');
   else if (h === 'learn') showTab('learn');
   else if (h === 'practice') showTab('drill');
@@ -1730,27 +1801,28 @@ function route() {
   else if (h === 'library') { openFam = null; lastLibHash = '#/library'; showTab('library'); }
   else showTab('hub');
 }
-var REP_TABS = ['home', 'library', 'learn', 'drill', 'quiz'];
+var REP_TABS = ['courses', 'home', 'library', 'learn', 'drill', 'quiz'], MAIN_TABS = ['hub', 'school', 'rep', 'tactics', 'play'];
 function showTab(name, mode) {
   var changed = currentTab !== name || ((name === 'quiz' || name === 'guide' || name === 'struct' || name === 'play' || name === 'analysis' || name === 'basics' || name === 'tactics') && quizMode !== mode);
   var inside = changed && document.activeElement && document.activeElement.closest && document.activeElement.closest('main > section');
   currentTab = name;
   quizMode = mode;
   var view = name === 'review' ? 'guide' : name;
-  ['hub', 'school', 'courses', 'guide', 'struct', 'basics', 'tactics', 'play', 'game', 'analysis', 'home', 'library', 'learn', 'drill', 'quiz'].forEach(function (t) { $id('view-' + t).classList.toggle('hidden', t !== view); });
+  ['hub', 'school', 'courses', 'guide', 'struct', 'basics', 'tactics', 'play', 'game', 'analysis', 'home', 'library', 'learn', 'drill', 'quiz', 'about'].forEach(function (t) { $id('view-' + t).classList.toggle('hidden', t !== view); });
   var inRep = REP_TABS.indexOf(name) >= 0;
   $id('subNav').classList.toggle('hidden', !inRep);
-  var main = inRep ? 'rep' : name === 'guide' || name === 'struct' ? 'courses' : name === 'basics' ? 'school' : name === 'game' || name === 'analysis' || name === 'tactics' ? 'play' : name;
-  ['hub', 'school', 'courses', 'play', 'review', 'rep'].forEach(function (t) { $id('tab-' + t).classList.toggle('active', t === main); });
+  var main = inRep ? 'rep' : name === 'guide' || name === 'struct' || name === 'review' ? 'rep' : name === 'basics' ? 'school' : name === 'game' || name === 'analysis' ? 'play' : name;
+  MAIN_TABS.forEach(function (t) { $id('tab-' + t).classList.toggle('active', t === main); });
+  var training = ['learn', 'drill', 'quiz'].indexOf(name) >= 0;
   var act = name === 'quiz' ? (mode === 'puzzle' ? 'puzzles' : 'quiz') : name;
-  ['home', 'library', 'learn', 'drill', 'quiz', 'puzzles'].forEach(function (t) { $id('tab-' + t).classList.toggle('active', t === act); });
-  measureHeader();
+  ['courses', 'review', 'home', 'library', 'learn', 'drill', 'quiz', 'puzzles'].forEach(function (t, i) { var b = $id('tab-' + t); b.classList.toggle('active', t === act); b.classList.toggle('hidden', i > 3 ? t !== act : i < 2 && training); }); // training pages start from My lines; one row only, so the board keeps its room
+  dayBar();
   if (name !== 'learn') learnStop();
   if (name !== 'guide' && name !== 'review') guideLeave();
   if (name === 'hub') renderHub();
   if (name === 'courses') renderCourses();
   if (name === 'school') renderSchool();
-  if (name === 'guide') openGuide(mode);
+  if (name === 'guide') openGuide(mode, gStart);
   if (name === 'review') openReview(false);
   if (name === 'struct') openStruct(mode);
   if (name === 'basics') openBasics(mode);
@@ -1766,8 +1838,8 @@ function showTab(name, mode) {
   if (name === 'quiz') openQuiz(mode);
   if (changed && name !== 'library') window.scrollTo(0, 0);
   if (inside) { var sec = $id('view-' + view); sec.tabIndex = -1; sec.focus({ preventScroll: true }); } // the button that was pressed is gone
-  ['hub', 'school', 'courses', 'play', 'review', 'rep'].forEach(function (t) { if (t === main) $id('tab-' + t).setAttribute('aria-current', 'page'); else $id('tab-' + t).removeAttribute('aria-current'); });
-  document.title = { hub: '', school: 'Learn · ', courses: 'Courses · ', play: 'Play · ', review: 'Review · ', rep: 'Repertoire · ' }[main] + 'Opening Trainer';
+  MAIN_TABS.forEach(function (t) { if (t === main) $id('tab-' + t).setAttribute('aria-current', 'page'); else $id('tab-' + t).removeAttribute('aria-current'); });
+  document.title = { hub: '', school: 'Learn · ', rep: 'Openings · ', tactics: 'Puzzles · ', play: 'Play · ', about: 'Privacy and credits · ' }[main] + 'Opening Trainer';
 }
 function measureHeader() {
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
@@ -1856,7 +1928,7 @@ function lineCard(l, q, only) {
     '<button type="button" data-act="black" aria-pressed="' + (p.colour === 'black') + '">Black</button></span>' +
     '<label class="check"><input type="checkbox" data-act="study"' + (p.study ? ' checked' : '') + '> Study</label>' +
     '<button type="button" data-act="learn">Learn</button>' +
-    '<button type="button" data-act="drill">Practice</button>' +
+    '<button type="button" data-act="drill">From memory</button>' +
     (l.custom ? '<button type="button" class="ghost" data-act="remove">Remove</button>' : '') +
     '<span class="lvl' + (due ? ' due' : '') + '">' + lvl + '</span></div></article>';
 }
@@ -2662,9 +2734,9 @@ function dueQueue(all) {
 }
 function updateDrillBadge() {
   var n = libReady ? dueQueue().length : 0;
-  $id('tab-drill').textContent = n ? 'Practice (' + n + ')' : 'Practice';
+  $id('tab-drill').textContent = n ? 'From memory (' + n + ')' : 'From memory';
   var q = libReady ? drillItems(false).length : 0;
-  $id('tab-quiz').textContent = q ? 'Drill (' + (q > 99 ? '99+' : q) + ')' : 'Drill';
+  $id('tab-quiz').textContent = q ? 'Single moves (' + (q > 99 ? '99+' : q) + ')' : 'Single moves';
 }
 function allStudied() {
   return lines.filter(function (l) { return prog(l.id).study; })
@@ -3224,7 +3296,7 @@ function openImport(courseName) {
     '<label class="f" for="pgnColour">I play</label><select id="pgnColour"><option value="">As the PGN says (Orientation header), otherwise White</option><option value="white">White</option><option value="black">Black</option></select>' +
     '<label class="f" for="pgnText">PGN</label><textarea id="pgnText" rows="8" placeholder="1. e4 e5 2. Nc3 Nf6 (2... Nc6 3. Bc4 Bc5 4. Qg4) 3. f4 d5 *"></textarea>' +
     '<div class="row"><input type="file" id="pgnFile" accept=".pgn,.txt,text/plain" multiple aria-label="Choose PGN files"></div>' +
-    '<label class="check"><input type="checkbox" id="pgnStudy" checked> Study these lines (add them to Practice and Drill)</label>' +
+    '<label class="check"><input type="checkbox" id="pgnStudy" checked> Study these lines (so they come up in your training)</label>' +
     '<div class="row"><button type="button" class="primary" data-pgn="go">Import</button></div><div class="amsg" id="pgnMsg" role="status"></div>';
   $id('pgnDlg').showModal();
 }
@@ -3389,14 +3461,14 @@ function openQuiz(mode) {
   var intro = $id('quizIntro'), puzzle = mode === 'puzzle';
   if (!libReady) { intro.innerHTML = libWait(); return; }
   var items = puzzle ? puzzleItems() : drillItems(false), any = puzzle ? items : drillItems(true);
-  var html = (puzzle ? '<h2>Puzzles</h2><p class="muted">Positions from your repertoire where your move wins material or gives check. Find the continuation, then read why it works.</p>'
-    : '<h2>Drill</h2><p class="muted">Positions picked from the lines you have practised. Find your move: one try, no hints. Moves you forget come back sooner, moves you know come back later (FSRS spaced repetition). While your streak is short, the last two moves are played out so you can see how the position arose.</p>') +
+  var html = (puzzle ? '<h2>Line puzzles</h2><p class="muted">Positions from your repertoire where your move wins material or gives check. Find the continuation, then read why it works.</p>'
+    : '<h2>Single moves</h2><p class="muted">Positions picked from the lines you have practised. Find your move: one try, no hints. Moves you forget come back sooner, moves you know come back later (FSRS spaced repetition). While your streak is short, the last two moves are played out so you can see how the position arose.</p>') +
     (quizSummary ? '<div class="msg"><b>Round finished.</b> ' + quizSummary + '</div>' : '');
   var n = puzzle ? Math.min(10, items.length) : Math.min(20, items.length);
   if (items.length) html += '<div class="row"><button type="button" class="primary" id="quizStart">' + (puzzle ? 'Start ' + n + ' puzzles' : 'Start: ' + n + ' of ' + items.length + ' due') + '</button></div>';
-  else if (any.length) html += '<div class="msg">Nothing is due right now.</div><div class="row"><button type="button" class="primary" id="quizAnyway">Drill anyway (weakest first)</button></div>';
+  else if (any.length) html += '<div class="msg">Nothing is due right now.</div><div class="row"><button type="button" class="primary" id="quizAnyway">Train anyway (weakest first)</button></div>';
   else html += '<div class="msg">' + (puzzle ? (studiedLines().length ? 'None of your studied lines has a capture or check for your side yet. Study more lines in the Library.' : 'Tick Study on some lines in the Library first.')
-    : studiedLines().length ? 'Practise some of your lines first (Practice tab). Drill then tests positions from them.' : 'Tick Study on some lines in the Library first.') + '</div>' + (studiedLines().length ? '' : TO_LIB);
+    : studiedLines().length ? 'Play some of your lines from memory first. Single moves then tests positions from them.' : 'Tick Study on some lines in the Library first.') + '</div>' + (studiedLines().length ? '' : TO_LIB);
   intro.innerHTML = html;
   quizSummary = '';
   if ($id('quizStart')) $id('quizStart').onclick = function () { startQuiz(mode, items.slice(0, n)); };
@@ -3524,9 +3596,9 @@ function renderHome() {
     return '<div class="tile"><b class="big">' + n + '</b><span>' + label + '</span><button type="button" class="primary" data-go="' + hash + '"' + (n ? '' : ' disabled') + '>' + btn + '</button></div>';
   };
   el.innerHTML = '<h2>Today</h2><div class="tiles">' +
-    tile(pq, pq === 1 ? 'line to practise' : 'lines to practise', 'Practice', '#/practice') +
-    tile(dq, dq === 1 ? 'position to drill' : 'positions to drill', 'Drill', '#/drill') +
-    tile(pz, 'puzzles from your lines', 'Puzzles', '#/puzzles') +
+    tile(pq, pq === 1 ? 'line to play from memory' : 'lines to play from memory', 'From memory', '#/practice') +
+    tile(dq, dq === 1 ? 'single move to remember' : 'single moves to remember', 'Single moves', '#/drill') +
+    tile(pz, 'puzzles from your lines', 'Line puzzles', '#/puzzles') +
     (lastL ? '<div class="tile"><b class="big">↺</b><span>Continue learning <em>' + esc(lastL.fam + ': ' + lastL.title) + '</em></span><button type="button" class="primary" data-home="learn" data-id="' + esc(lastL.id) + '">Continue</button></div>' : '') +
     '</div><div class="kpis"><span><b>' + (h.ok + h.bad) + '</b> moves trained today</span><span><b>' + acc + '</b> right first time</span><span><b>' + h.lines + '</b> lines completed today</span><span><b>' + dayStreak() + '</b> day streak</span></div>' +
     historyChart() + repertoireTables();
@@ -3557,7 +3629,7 @@ function repertoireTables() {
           '<button type="button" data-home="practice" data-pf="' + esc(x.f.name) + '" data-col="' + col + '">Practise</button></div>';
       }).join('') + '</div></section>';
   });
-  return out || '<section class="panel"><h3>Get started</h3><p>Open the <b>Library</b>, choose an opening and tick <b>Study</b> on the lines you play (or press <b>Study all main lines</b>). Or bring your own repertoire with <b>Import PGN</b>. Then learn each line under <b>Lines</b>, play it from memory under <b>Practice</b>, and let <b>Drill</b> and <b>Line puzzles</b> keep it fresh.</p>' +
+  return out || '<section class="panel"><h3>Get started</h3><p>Open the <b>Library</b>, choose an opening and tick <b>Study</b> on the lines you play (or press <b>Study all main lines</b>). Or bring your own repertoire with <b>Import PGN</b>. Learn each line first, then come back here: you play whole lines <b>from memory</b>, and <b>Single moves</b> and <b>Line puzzles</b> keep them fresh.</p>' +
     '<div class="row"><button type="button" class="primary" data-go="#/library">Open the Library</button><button type="button" data-home="import">Import PGN</button></div></section>';
 }
 function onHomeClick(e) {
@@ -3609,7 +3681,15 @@ function wire() {
   $id('aPanel').addEventListener('click', onAnalysisClick);
   $id('aNav').addEventListener('click', onAnalysisClick);
   $id('aGraph').addEventListener('click', onGraphClick);
-  $id('tab-rep').addEventListener('click', function () { go('#/repertoire'); });
+  $id('tab-rep').addEventListener('click', function () { go('#/courses'); });
+  $id('tab-tactics').addEventListener('click', function () { go('#/tactics'); });
+  $id('dayBar').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.day === 'go') { dayGo(); return; }
+    var D = dayGet(); if (D) { D.on = false; D.t = Date.now(); saveData(); }
+    dayBar();
+  });
   $id('tab-home').addEventListener('click', function () { go('#/repertoire'); });
   $id('hubBody').addEventListener('click', onHubClick);
   $id('coursesBody').addEventListener('click', onHubClick);

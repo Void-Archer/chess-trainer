@@ -38,7 +38,49 @@ function txLoadTheme(theme) {
     return (TX.cache[k] = P[theme]);
   });
 }
-function txTitle() { return T.mine ? 'Your mistakes' : T.theme ? 'Practice: ' + practiceLabel(T.theme) : 'Level ' + T.lvl + ': ' + TX_LEVELS[T.lvl - 1][0]; }
+function txTitle() { return T.mine ? 'Your mistakes' : T.you ? 'Puzzles at your level' : T.place ? 'Find your level' : T.theme ? 'Practice: ' + practiceLabel(T.theme) : 'Level ' + T.lvl + ': ' + TX_LEVELS[T.lvl - 1][0]; }
+
+/* ---------- puzzles that follow your results ----------
+   data.tactics.you = {r: rating, i, ok, bad, streak, best, seen: ids of the last 300, t}. Set by the 10-puzzle placement test. */
+var PLACE_STEPS = [300, 250, 200, 160, 130, 110, 90, 80, 70, 60];
+function txLevelOf(r) { return r < 650 ? 1 : Math.min(10, Math.floor((r - 650) / 200) + 2); }
+function txClamp(r) { return Math.max(400, Math.min(2600, Math.round(+r) || 900)); }
+function txYou() {
+  var y = txData().you || (txData().you = { r: 900, i: 0, ok: 0, bad: 0, streak: 0, best: 0, seen: [], t: 0 });
+  if (!Array.isArray(y.seen)) y.seen = [];
+  y.r = txClamp(y.r);
+  return y;
+}
+// a puzzle rated close to `want` that you have not had lately
+function txPick(want) {
+  var y = T.you ? txYou() : T;
+  return txLoadLevel(txLevelOf(want)).then(function (list) {
+    var fresh = list.filter(function (p) { return y.seen.indexOf(p[0]) < 0; }).sort(function (a, b) { return Math.abs(a[3] - want) - Math.abs(b[3] - want); });
+    return fresh[Math.floor(Math.random() * Math.min(12, fresh.length))];
+  });
+}
+function txRate(p, ok) { // Elo, moving faster while there is little to go on
+  var d = txData(), y = d.you;
+  if (!y || !(p[3] > 0)) return;
+  y = txYou();
+  y.r = txClamp(y.r + (y.i < 20 ? 48 : 24) * ((ok ? 1 : 0) - 1 / (1 + Math.pow(10, (p[3] - y.r) / 400))));
+  y.seen = y.seen.concat(p[0]).slice(-300); y.t = Date.now();
+  d.level = txLevelOf(y.r);
+}
+function txPlaceStep(ok) {
+  T.r = txClamp(T.r + (ok ? 1 : -1) * PLACE_STEPS[T.score.i - 1]);
+  T.seen.push(T.p[0]);
+}
+function txPlaceEnd() {
+  var d = txData(), n = txLevelOf(T.r);
+  d.you = { r: T.r, i: 0, ok: 0, bad: 0, streak: 0, best: 0, seen: T.seen.slice(), t: Date.now() };
+  d.level = n; d.t = Date.now(); saveData();
+  T.p = null; T.over = true;
+  drawBoard($id('txBoard'), new Chess(), 'white', {});
+  $id('txPanel').innerHTML = '<div class="finish"><div class="medal">★</div><h2>Your level: ' + n + ', ' + TX_LEVELS[n - 1][0] + '</h2><p class="lead">You solved ' + T.score.ok + ' of ' + PLACE_STEPS.length + '. Your puzzle rating starts at about ' + T.r +
+    ' and moves with every puzzle, so they stay challenging but fair.</p><div class="row"><button type="button" class="primary" data-tx="you">Start puzzles</button><button type="button" data-tx="levels">All levels</button></div></div>';
+  dayDone('puz');
+}
 
 /* ---------- your mistakes: every move you got wrong comes back until you find it three times ----------
    data.miss[key] = {p, n, due, t}: p is a puzzle row ('p-<id>' from puzzles and lessons, 'g-<game>-<ply>' from your own games,
@@ -92,6 +134,7 @@ function startMistakes(all) {
 function txMissEnd() {
   var s = T.score, left = missList(), due = missDue().length;
   T.p = null; T.over = true;
+  dayDone('miss');
   drawBoard($id('txBoard'), new Chess(), 'white', {});
   $id('txPanel').innerHTML = '<div class="finish"><div class="medal">★</div><h2>' + (s.i ? 'Mistakes practised' : left.length ? 'Nothing due right now' : 'No mistakes waiting') + '</h2><p class="lead">' +
     (s.i ? s.ok + ' found first try, ' + s.bad + ' to see again soon. ' : '') +
@@ -106,10 +149,11 @@ function renderTxMenu() {
   var d = txData(), cur = d.level || 0, miss = missList().length, due = missDue().length;
   if (!TX.wired) { TX.wired = true; $id('view-tactics').addEventListener('click', onTxClick); }
   $id('txMenu').classList.remove('hidden'); $id('txGame').classList.add('hidden');
-  $id('txMenu').innerHTML = '<div class="ghead"><button type="button" class="ghost" data-tx="play">◀ Play</button><h2>Puzzles</h2></div>' +
-    '<p class="muted">Endless puzzles from real games. Pick a level: 1 is for brand-new players, 10 is very hard. Each level has 1,000 puzzles.</p>' +
-    (cur ? '<div class="row"><button type="button" class="primary big" data-tx="lvl" data-n="' + cur + '">Continue level ' + cur + '</button></div>' : '') +
-    (miss ? '<section class="panel revbox"><div><h3>Your mistakes</h3><p class="muted">' + (due ? due + ' ready to try again.' : miss + ' in your list, none due right now.') + '</p></div><button type="button"' + (due ? ' class="primary"' : '') + ' data-tx="mine">Try them again</button></section>' : '') +
+  $id('txMenu').innerHTML = '<h1 class="ptitle">Puzzles</h1><p class="muted">Endless puzzles from real games: 10 levels with 1,000 puzzles each. 1 is for brand-new players, 10 is very hard.</p>' +
+    (d.you ? '<section class="panel revbox"><div><h3>Puzzles at your level</h3><p class="muted">They get harder or easier with your results. Your puzzle rating: <b>' + txYou().r + '</b>.</p><button type="button" class="linkish" data-tx="place">Test my level again</button></div><button type="button" class="primary big" data-tx="you">Play</button></section>'
+      : '<section class="panel revbox"><div><h3>Find your level</h3><p class="muted">10 puzzles, one try each. After that, puzzles follow your results by themselves.</p></div><button type="button" class="primary big" data-tx="place">Start</button></section>') +
+    (miss ? '<section class="panel revbox"><div><h3>Your mistakes</h3><p class="muted">' + (due ? due + ' ready to try again.' : miss + ' in your list, none due right now.') + '</p></div><button type="button"' + (due ? ' class="primary"' : '') + ' data-tx="mine">Try them again</button></section>' : '') + skillHtml() +
+    '<h3>Or choose a level yourself</h3>' +
     '<div class="txgrid">' + TX_LEVELS.map(function (L, i) {
       var n = i + 1, s = d.lv[n], done = s ? s.ok + s.bad : 0;
       return '<button type="button" class="txlvl' + (n === cur ? ' on' : '') + '" data-tx="lvl" data-n="' + n + '"><b>' + n + '</b><span>' + esc(L[0]) +
@@ -137,33 +181,49 @@ function ensureTxBoard() {
   });
 }
 function openTactics(mode) {
-  var n = parseInt(mode, 10), theme = /^t-\w+$/.test(mode || '') ? mode.slice(2) : null, key = theme ? mode : n;
+  var n = parseInt(mode, 10), theme = /^t-\w+$/.test(mode || '') ? mode.slice(2) : null, key = theme ? mode : n, own = theme === 'you' || theme === 'place';
   if (!theme && !(n >= 1 && n <= 10)) { if (T) { clearTimeout(T.timer); if (!T.ready && !T.done) T = null; } renderTxMenu(); return; } // a puzzle stopped mid-move starts afresh
   if (!Chess) { renderTxMenu(); $id('txMenu').insertAdjacentHTML('beforeend', '<div class="msg">Loading the chess rules…</div>'); return; }
   ensureTxBoard();
   if (!TX.wired) renderTxMenu();
   $id('txMenu').classList.add('hidden'); $id('txGame').classList.remove('hidden');
-  $id('txGame').querySelector('.ghead [data-tx="menu"]').textContent = theme && theme !== 'mine' ? '◀ Learn' : '◀ Levels';
+  $id('txGame').querySelector('.ghead [data-tx="menu"]').textContent = theme && theme !== 'mine' && !own ? '◀ Learn' : '◀ Puzzles';
   if (T && T.key === key && T.p) { renderTx(); return; } // coming back: same puzzle
   if (theme === 'mine') { if (T) clearTimeout(T.timer); startMistakes(false); return; }
+  if (theme === 'you' && !txData().you) { goInstead('#/tactics/t-place'); return; }
   if (!theme) { var d = txData(); d.level = n; d.t = Date.now(); saveData(); }
-  T = { key: key, lvl: theme ? 0 : n, theme: theme, p: null };
+  if (T) clearTimeout(T.timer);
+  T = { key: key, lvl: theme ? 0 : n, theme: own ? null : theme, p: null };
+  if (theme === 'you') T.you = true;
+  if (theme === 'place') { T.place = true; T.r = 1100; T.seen = []; T.score = { i: 0, ok: 0, bad: 0, streak: 0, best: 0 }; }
   $id('txName').textContent = txTitle();
   $id('txPanel').innerHTML = '<div class="msg">Loading puzzles…</div>';
-  (theme ? txLoadTheme(theme) : txLoadLevel(n)).then(function () { if (T && T.key === key) txNext(); }, function () {
+  if (own) { txNext(); return; }
+  (theme ? txLoadTheme(theme) : txLoadLevel(n)).then(function () { if (T && T.key === key) txNext(); }, function () { txNoLoad(key); });
+}
+function txNoLoad(key) {
     if (T && T.key === key) $id('txPanel').innerHTML = '<div class="gstat bad">Couldn\'t load the puzzles. Check your connection, then try again.</div><div class="gfoot"><button type="button" class="primary" data-tx="lvl" data-n="' + key + '">Try again</button></div>';
-  });
 }
 function txMove(c, uci) { return c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); }
-function txScore() { return T.mine ? T.score : txLv(T.key); }
+function txScore() { return T.score || (T.you ? txYou() : txLv(T.key)); }
 function txNext() {
-  var list = TX.cache[T.key], s = txScore(), p;
+  var list = TX.cache[T.key], s = txScore(), p, me = T;
   clearTimeout(T.timer);
+  if (T.you || T.place) {
+    if (T.loading) return;
+    if (T.place && s.i >= PLACE_STEPS.length) { txPlaceEnd(); return; }
+    T.loading = true;
+    txPick(T.place ? T.r : Math.max(400, s.r - 100)).then(function (q) { me.loading = false; if (T === me) txStart(q); }, function () { me.loading = false; me.p = null; if (T === me) txNoLoad(me.key); });
+    return;
+  }
   if (T.mine) {
     T.mkey = T.queue.shift();
     p = T.mkey && data.miss[T.mkey] && data.miss[T.mkey].p;
     if (!p) { if (T.queue.length) txNext(); else txMissEnd(); return; }
   } else p = list[s.i % list.length];
+  txStart(p);
+}
+function txStart(p) {
   T.p = p; T.sol = p[2].split(' '); T.ply = 0; T.chess = new Chess(p[1]);
   T.side = T.chess.turn() === 'w' ? 'b' : 'w'; // the first move is the opponent's
   T.ready = false; T.done = false; T.failed = false; T.recorded = false; T.fails = 0; T.shown = false;
@@ -183,7 +243,9 @@ function txRecord(ok) {
   var s = txScore(), h = histDay();
   s.i++;
   if (ok) { s.ok++; s.streak++; s.best = Math.max(s.best, s.streak); s.lost = 0; h.ok++; } else { s.bad++; s.streak = 0; s.lost = (s.lost || 0) + 1; h.bad++; }
-  if (T.mine) missAnswer(T.mkey, ok); else if (!ok) missAdd('p-' + T.p[0], T.p.slice(0, 5), 6e5);
+  if (!T.mine) { skillAdd(T.theme || motif(T.p), ok); dayPuzzle(); }
+  if (T.place) txPlaceStep(ok); else if (!T.mine) txRate(T.p, ok);
+  if (T.mine) missAnswer(T.mkey, ok); else if (!ok && !T.place) missAdd('p-' + T.p[0], T.p.slice(0, 5), 6e5);
   updateReviewBadge();
   T.levelUp = ok && T.lvl && T.lvl < 10 && s.streak > 0 && s.streak % 10 === 0;
   if (!T.mine) txData().t = Date.now();
@@ -213,11 +275,21 @@ function txAttemptAs(from, to, piece) {
 function txWrong(from, to, msg) {
   T.failed = true; T.fails++; T.wrongSq = [from, to];
   sfx('wrong');
+  if (T.place) { txShow(); T.status = 'Not that one. Here is the solution.'; T.cls = 'bad'; renderTx(); return; } // one try each
   T.status = msg || 'Not that one. Try again.'; T.cls = 'bad';
   if (T.fails >= 2) txHint();
   renderTx();
 }
-// ask the engine whether the move is nearly as good as its favourite (the same "good or better" limit as the game analysis)
+// is the move nearly as good as the engine's favourite (the same "good or better" limit as the game analysis)? null: no answer
+function sfFine(fen, uci) {
+  return sfAnalyse(fen, 13, 1).then(function (best) {
+    return sfAnalyse(fen, 13, 1, 20, null, uci).then(function (mine) {
+      if (!best[0] || !mine[0]) return null;
+      var a = best[0].score, b = mine[0].score;
+      return winPct(a) - winPct(b) <= 5 && (a > 50000 && b > 500 || a - b <= 100);
+    });
+  }).catch(function () { return null; });
+}
 function txJudge(m) {
   var me = T, p = T.p, c = T.chess, uci = m.from + m.to + (m.promotion || '');
   c.undo();
@@ -225,13 +297,7 @@ function txJudge(m) {
   var fen = c.fen(), on = function () { return T === me && T.p === p && !T.done; };
   T.ready = false; T.status = 'Checking your move…'; T.cls = '';
   renderTx();
-  sfAnalyse(fen, 13, 1).then(function (best) {
-    return sfAnalyse(fen, 13, 1, 20, null, uci).then(function (mine) {
-      if (!best[0] || !mine[0]) return null; // no answer: not counted either way
-      var a = best[0].score, b = mine[0].score;
-      return winPct(a) - winPct(b) <= 5 && (a > 50000 && b > 500 || a - b <= 100);
-    });
-  }).catch(function () { return null; }).then(function (ok) {
+  sfFine(fen, uci).then(function (ok) {
     if (!on()) return;
     T.ready = true;
     if (ok === null) { T.status = 'That move could not be checked without the engine. Try another, or press Show solution.'; renderTx(); return; } // not counted as a miss
@@ -285,16 +351,16 @@ function renderTx() {
   if (!T || !T.p) return;
   var s = txScore(), lvl = T.lvl;
   drawBoard($id('txBoard'), T.chess, T.side === 'w' ? 'white' : 'black', { last: T.last, sel: T.sel, dots: T.dots, wrong: T.wrongSq, hint: T.hint });
-  var html = '<span class="kicker">' + (T.mine ? txFrom() : 'Puzzle ' + (s.i + (T.recorded ? 0 : 1)) + ' · rated ' + esc(T.p[3])) + '</span>' +
+  var html = '<span class="kicker">' + (T.mine ? txFrom() : T.place ? 'Puzzle ' + (s.i + (T.recorded ? 0 : 1)) + ' of ' + PLACE_STEPS.length : 'Puzzle ' + (s.i + (T.recorded ? 0 : 1)) + ' · rated ' + esc(T.p[3])) + '</span>' +
     '<h2 class="goal">' + esc(txGoal(T.p, T.side)) + '</h2>' +
     (!T.ready && !T.done && !T.status ? '<p class="lead">Watch your opponent\'s move…</p>' : '') +
     (lvl === 1 && !T.done && !T.failed ? '<p class="lead">' + (T.p[4] ? 'Find a check the king can\'t escape.' : 'Look for a piece you can take for free.') + '</p>' : '') +
-    '<div class="gcount">' + (T.mine ? T.queue.length + ' more after this one' : 'Streak: ' + s.streak + ' · best ' + s.best + ' · solved ' + s.ok) + '</div>';
+    '<div class="gcount">' + (T.mine ? T.queue.length + ' more after this one' : T.place ? 'One try each. Not sure? Press “I don’t know”.' : (T.you ? 'Your rating: ' + s.r + ' · ' : '') + 'Streak: ' + s.streak + ' · best ' + s.best + ' · solved ' + s.ok) + '</div>';
   if (T.status) html += '<div class="gstat ' + T.cls + '">' + esc(T.status) + '</div>';
   if (T.levelUp) html += '<div class="gstat ok">' + s.streak + ' in a row! Ready for level ' + (lvl + 1) + '?</div>';
   var down = T.done && lvl > 1 && s.lost >= 3;
   if (down) html += '<div class="gstat">Three missed in a row. Level ' + (lvl - 1) + ' may teach you more right now.</div>';
-  if (T.done && T.failed && !T.mine) html += '<p class="muted">Saved to your mistakes, so you can try it again later.</p>';
+  if (T.done && T.failed && !T.mine && !T.place) html += '<p class="muted">Saved to your mistakes, so you can try it again later.</p>';
   if (T.done && T.p[6]) html += txGameWhy();
   html += '<div class="gfoot">';
   if (T.done) {
@@ -302,12 +368,12 @@ function renderTx() {
     if (T.levelUp) html += '<button type="button" data-tx="lvl" data-n="' + (lvl + 1) + '">Try level ' + (lvl + 1) + '</button>';
     if (T.p[6]) html += gamesStore()[T.p[6]] ? '<button type="button" data-tx="game">See the game</button>' : '';
     else html += '<a class="txlink" href="https://lichess.org/training/' + encodeURIComponent(T.p[0]) + '" target="_blank" rel="noopener">On Lichess</a>';
-    html += '<button type="button" class="primary" data-tx="next">' + (T.mine && !T.queue.length ? 'Finish' : 'Next puzzle ▶') + '</button>';
+    html += '<button type="button" class="primary" data-tx="next">' + (T.mine && !T.queue.length ? 'Finish' : T.place && s.i >= PLACE_STEPS.length ? 'See my level' : 'Next puzzle ▶') + '</button>';
   } else {
-    html += '<button type="button" data-tx="hint"' + (T.ready ? '' : ' disabled') + '>Hint</button>' +
-      '<button type="button" data-tx="show"' + (T.ready ? '' : ' disabled') + '>Show solution</button>';
+    html += (T.place ? '' : '<button type="button" data-tx="hint"' + (T.ready ? '' : ' disabled') + '>Hint</button>') +
+      '<button type="button" data-tx="show"' + (T.ready ? '' : ' disabled') + '>' + (T.place ? 'I don’t know' : 'Show solution') + '</button>';
   }
-  html += '</div><div class="row"><button type="button" class="ghost" data-tx="menu">' + (T.mine ? 'All puzzles' : T.theme ? 'Back to Learn' : 'Change level') + '</button></div>';
+  html += '</div><div class="row"><button type="button" class="ghost" data-tx="menu">' + (T.mine || T.you ? 'All puzzles' : T.place ? 'Stop the test' : T.theme ? 'Back to Learn' : 'Change level') + '</button></div>';
   setPanel($id('txPanel'), html);
   say(T.status || (T.last ? moveWords(T.last) + '. ' : '') + txGoal(T.p, T.side));
 }
@@ -330,6 +396,9 @@ function onTxClick(e) {
   var a = b.dataset.tx;
   if (a === 'lvl') { var n = b.dataset.n; if (T && (String(T.key) !== n || T.done || !T.p)) { clearTimeout(T.timer); T = null; } go('#/tactics/' + n); }
   else if (a === 'mine') openMistakes();
+  else if (a === 'you') go('#/tactics/t-you');
+  else if (a === 'place') { clearTimeout(T && T.timer); T = null; go('#/tactics/t-place'); }
+  else if (a === 'pack') go('#/tactics/t-' + b.dataset.th);
   else if (a === 'mineall') { clearTimeout(T && T.timer); startMistakes(true); }
   else if (a === 'levels') go('#/tactics');
   else if (a === 'home') go('#/');

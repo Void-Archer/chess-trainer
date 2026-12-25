@@ -330,6 +330,7 @@ function basicsNextTask() {
   if (B.ti + 1 < B.L.tasks.length) { B.ti++; bLoadTask(); return; }
   var stars = B.mistakes === 0 ? 3 : B.mistakes <= 2 ? 2 : 1, prev = basicsStars(B.L.id);
   basicsData()[B.L.id] = { stars: Math.max(prev, stars), t: Date.now() };
+  dayDone('next');
   histDay().lines++;
   B.over = true; B.earned = stars;
   saveData();

@@ -267,7 +267,6 @@ function renderPlay(sub) {
   el.innerHTML = '<h1 class="ptitle">Play</h1><p class="muted">Play a game, then see every move graded: brilliant, great, best, good, inaccuracies, mistakes and blunders.</p>' +
     '<div class="pcards">' +
     '<button type="button" class="pcard" data-pl="people"><b>Play people</b><span>Add friends and challenge them, or get matched with another player.</span></button>' +
-    '<button type="button" class="pcard" data-pl="tactics"><b>Puzzles</b><span>Endless puzzles at your level, from 1 (brand new) to 10.</span></button>' +
     '<button type="button" class="pcard" data-pl="bot"><b>Play a bot</b><span>Levels 1 to 10. Can play the openings you are learning.</span></button>' +
     '<button type="button" class="pcard" data-pl="live"><b>Play live on Lichess</b><span>Real opponents online, through your Lichess account.</span></button>' +
     '<button type="button" class="pcard" data-pl="chesscom"><b>Import from chess.com</b><span>Analyse the games you played on chess.com.</span></button>' +
@@ -287,7 +286,6 @@ function onPlayClick(e) {
   var a = b.dataset.pl;
   if (a && a.indexOf('pp-') === 0) { onPeopleClick(a.slice(3), b); return; }
   if (a === 'bot' || a === 'live' || a === 'chesscom' || a === 'people') go('#/play/' + a);
-  else if (a === 'tactics') go('#/tactics');
   else if (a === 'menu') go('#/play');
   else if (a === 'open') go('#/analysis/' + encodeURIComponent(b.dataset.id));
   else if (a === 'resume') resumeGame();
@@ -931,6 +929,7 @@ function renderAnalysis() {
       (why ? '<p class="why">' + why + (reply ? ' <span class="muted">Red arrow: their best reply.</span>' : '') + '</p>'
         : bad && best ? '<p>Better was <b>' + esc(uciToSan(posAfter(g.moves.slice(0, ply - 1)).fen(), best)) + '</b> (green arrow).</p>' : '') + '</div>';
   }
+  html += courseHtml(g, R && R.grades);
   if (A.open) html += '<div class="row"><button type="button" class="primary" data-an="practise">Practise your ' + (A.open === 1 ? 'mistake' : A.open + ' mistakes') + '</button></div>';
   html += table + '<div class="movelist">';
   for (var i = 0; i < g.moves.length; i += 2) {
@@ -965,6 +964,7 @@ function onAnalysisClick(e) {
     A.stopped = true; A = null;
     deleteGame(gone); go('#/play'); return;
   }
+  if (b && b.dataset.an === 'course') { go('#/guide/' + b.dataset.id + '/' + b.dataset.step); return; }
   if (b && b.dataset.an === 'practise') { openMistakes(A.g.id); return; }
   if (b && b.dataset.an) anaStep(b.dataset.an);
 }

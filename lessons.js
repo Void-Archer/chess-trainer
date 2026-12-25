@@ -55,6 +55,7 @@ function gSave(id, si, done) {
   if (done) d[si] = true;
   gData()[id] = { done: d, t: Date.now(), last: si };
   data.lastGuide = { id: id, t: Date.now() };
+  if (done) dayDone('next');
   saveData();
 }
 function ideaKey(g, qi) { return 'idea|' + g.id + '|' + qi; }
@@ -201,7 +202,7 @@ function showCard() {
   else if (t === 'move') { G.status = 'Your move.'; gShow(c.q.moves, 1, function () { G.live = 'qmove'; }); }
   else if (t === 'play') { G.chess = new Chess(); G.lastMoves = []; renderGuide(); }
   else if (t === 'finish') { G.chess = posAfter(c.g.setup.moves); gSave(c.g.id, 4, true); celebrate(); renderGuide(); }
-  else if (t === 'rfinish') { G.chess = new Chess(); if (!G.empty) celebrate(); renderGuide(); }
+  else if (t === 'rfinish') { dayDone('ideas'); G.chess = new Chess(); if (!G.empty) celebrate(); renderGuide(); }
   else renderGuide();
 }
 function shuffleIdx(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); for (i = n - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
@@ -390,7 +391,7 @@ function guideAttempt(from, to, piece) {
     if (sanIn(m.san, c.t.safe)) return gSolved(m, '✓ Safe. ' + m.san + ' avoids the trap.');
     var d = gSplit(c.t.danger);
     if (sanBare(m.san) === sanBare(d[0])) { G.chess.undo(); playDanger(true); return; }
-    return gReject(from, to, m.san + ' may be fine too, but find one of the main moves that avoids the trap.');
+    return safeJudge(m, from, to);
   }
   if (L === 'qmove') {
     var ok = sanIn(m.san, c.q.answer);
@@ -406,6 +407,21 @@ function gSolved(m, msg) {
   G.solved = true; G.live = false; G.wrongSq = []; G.hint = []; G.arrows = [];
   G.status = msg; G.cls = 'ok';
   renderGuide();
+}
+// a safe move the course doesn't list: the engine decides, with the same limit as the game analysis
+function safeJudge(m, from, to) {
+  var token = G.token = {};
+  G.chess.undo();
+  var fen = G.chess.fen();
+  G.busy = true; G.status = 'Checking ' + m.san + '…'; G.cls = '';
+  renderGuide();
+  sfFine(fen, from + to + (m.promotion || '')).then(function (ok) {
+    if (!G || G.token !== token) return;
+    G.busy = false;
+    G.chess.move(m.san);
+    if (ok) return gSolved(m, '✓ Safe. ' + m.san + ' avoids the trap too. The course plays ' + curCard().t.safe[0] + '.');
+    gReject(from, to, ok === null ? m.san + ' could not be checked without the engine. Try one of the main moves.' : m.san + ' avoids this trap, but gives away too much. Look for a better move.');
+  });
 }
 // the trap line plays out, then the board resets so the user can play a safe move
 function playDanger(fromMistake) {
@@ -887,21 +903,33 @@ function nextSteps() {
   if (gameOn() || botSaved()) add('Game in progress', 'Finish your game', 'It is waiting where you left it.', 'Back to the game', '#/game');
   var g = Object.keys(S).map(function (k) { return S[k]; }).filter(function (x) { return !x.grades && x.side && x.moves.length >= 10 && Date.now() - x.t < 7 * 864e5; }).sort(function (a, b) { return b.t - a.t; })[0];
   if (g) add('Your last game', 'See where the game turned', g.white + ' vs ' + g.black + ': every move graded, and your mistakes become practice.', 'Analyse it', '#/analysis/' + encodeURIComponent(g.id));
+  var cn = courseNudge();
+  if (cn) add('From your last game', cn.g.name + (cn.who === 'trap' ? ': the trap you fell for' : ': the move you missed'), 'Move ' + moveNo(cn.ply) + ': you played ' + cn.played + ', the course plays ' + sanBare(cn.plays[0]) + '.', 'See why', '#/guide/' + cn.g.id + '/' + cn.step);
   var ms = missDue().length;
   if (ms) add('Your mistakes', ms === 1 ? '1 move to get right' : ms + ' moves to get right', 'Positions you missed before. Find the move this time.', 'Try again', '#/tactics/t-mine');
   var due = Chess ? dueIdeas(false).length : 0;
   if (due) add('Keep it fresh', due + ' opening idea' + (due === 1 ? '' : 's') + ' to review', 'A minute of quick questions so the plans stick.', 'Review now', '#/review');
   if (nl && (data.onboard.newbie || Object.keys(data.basics || {}).length)) add('Learn · ' + learnCourseOf(nl).title, nl.title, nl.sub, Object.keys(data.basics || {}).length ? 'Continue' : 'Start', '#/basics/' + nl.id);
   if (lg && gPct(lg.id) < 100) add('Opening course', lg.name, STEP_NAMES[Math.max(0, gProg(lg.id).done.indexOf(false))] + ' is next.', 'Continue', '#/guide/' + lg.id);
-  if (lvl) add('Puzzles', 'Level ' + lvl + ': ' + TX_LEVELS[lvl - 1][0], 'Carry on where you stopped.', 'Solve puzzles', '#/tactics/' + lvl);
+  var wk = skillWeak();
+  if (wk) add('Weak spot', 'Practise ' + skillName(wk.th), 'You found ' + wk.ok + ' of the last ' + wk.n + '.', 'Practise', '#/tactics/t-' + wk.th);
+  if (data.tactics && data.tactics.you) add('Puzzles', 'Puzzles at your level', 'Your puzzle rating is ' + txYou().r + '.', 'Solve puzzles', '#/tactics/t-you');
+  else if (lvl) add('Puzzles', 'Level ' + lvl + ': ' + TX_LEVELS[lvl - 1][0], 'Carry on where you stopped.', 'Solve puzzles', '#/tactics/' + lvl);
   return out;
 }
 function nextHtml() {
-  var s = nextSteps();
-  if (!s.length) return '';
+  var s = nextSteps(), D = dayGet(), day = dayHtml();
+  // a game or challenge that is waiting comes first; otherwise today's session is the one big button, and the rest is a list
+  var first = s[0] && (/progress|^Challenge/.test(s[0].kick) || D && !dayLeft(D).length);
+  if (!s.length) return day;
+  var inDay = D ? D.items : dayPlan();
+  if (!first) return day + nextList(s.filter(function (x) { return !inDay.some(function (y) { return y.hash === x.hash; }); }).slice(0, 4));
   var n = s[0];
   return '<section class="panel revbox"><div><span class="kicker">Next step · ' + esc(n.kick) + '</span><h3>' + esc(n.title) + '</h3><p class="muted">' + esc(n.sub) + '</p></div><button type="button" class="primary big" data-go="' + esc(n.hash) + '">' + esc(n.btn) + '</button></section>' +
-    (s.length > 1 ? '<div class="glist alsolist">' + s.slice(1, 4).map(function (x) { return '<button type="button" class="gitem" data-go="' + esc(x.hash) + '"><span class="gt">' + esc(x.title) + '</span><span class="gm">' + esc(x.kick) + '</span></button>'; }).join('') + '</div>' : '');
+    day + nextList(s.slice(1, 5));
+}
+function nextList(s) {
+  return s.length ? '<div class="glist alsolist">' + s.map(function (x) { return '<button type="button" class="gitem" data-go="' + esc(x.hash) + '"><span class="gt">' + esc(x.title) + '</span><span class="gm">' + esc(x.kick) + '</span></button>'; }).join('') + '</div>' : '';
 }
 function styleCards() {
   return '<div class="styles"><button type="button" class="stylecard" data-hub="style" data-style="attacking"><b>⚔ Attacking</b><span>Sharp positions, quick attacks, tactics.</span></button>' +
@@ -952,6 +980,7 @@ function onHubClick(e) {
   if (!b) return;
   if (b.dataset.go === '#/game') { resumeGame(); return; }
   if (b.dataset.go) { go(b.dataset.go); return; }
+  if (b.dataset.hub === 'day') { dayGo(); return; }
   if (b.dataset.hub === 'style') { data.onboard = Object.assign({}, data.onboard, { style: b.dataset.style, t: Date.now() }); saveData(); renderHub(); window.scrollTo(0, 0); return; }
   if (b.dataset.hub === 'newbie') { data.onboard = { newbie: true, style: null, t: Date.now() }; saveData(); go('#/school'); return; }
   if (b.dataset.hub === 'knows') { data.onboard = { newbie: !!(data.onboard && data.onboard.newbie), style: null, knows: true, t: Date.now() }; saveData(); renderHub(); window.scrollTo(0, 0); return; }
@@ -966,4 +995,5 @@ function onHubClick(e) {
 function updateReviewBadge() {
   var n = Chess ? dueIdeas(false).length + missDue().length : 0, t = $id('tab-review');
   if (t) t.innerHTML = 'Review' + (n ? ' <span class="badge">' + n + '</span>' : '');
+  $id('hubBadge').innerHTML = n ? '<span class="badge" aria-label="' + n + ' to review">' + n + '</span>' : '';
 }
